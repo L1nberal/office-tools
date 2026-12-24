@@ -19,16 +19,21 @@ from pdf2docx.image.ImageBlock import ImageBlock
 from pdf2docx.layout.Blocks import Blocks
 from pdf2docx.layout.Section import Section
 from pdf2docx.page.RawPage import RawPage
+from pdf2docx.page.RawPageFitz import RawPageFitz
 from pdf2docx.shape.Path import L
 from pdf2docx.shape.Shape import Hyperlink, Stroke
 from pdf2docx.image.ImageSpan import ImageSpan
+from pdf2docx.table.Cell import Cell
+from pdf2docx.text.Char import Char
 from pdf2docx.text.Lines import Lines
 from pdf2docx.text.TextBlock import TextBlock
 from pdf2docx.text.TextSpan import TextSpan
 from pdf2docx.common.share import TextAlignment
 
 from .docx_repair import fix_grids, fix_links, fix_pictures
+from .pdf_styles import mark_styles
 
+CELL_PADDING = 6  # Points between a cell's border and its text, about what Word uses.
 BULLETS = {
     "\uf0b7": "•", "\uf0a7": "▪", "\uf06e": "■", "\uf0d8": "➢", "\uf076": "❖", "\uf0fc": "✓", "\uf0a8": "□",
     "\uf06f": "□", "\uf0e0": "→", "\uf0fe": "☑", "\uf02d": "–", "\uf0be": "–",
@@ -58,6 +63,15 @@ def word_font(name: str) -> str:
     return FONT_NAMES.get(key) or FONT_NAMES.get(re.sub(r"mt$", "", key)) or family or name
 
 
+def _read_text(self, **settings):
+    blocks = _library_read_text(self, **settings)
+    mark_styles(self.page_engine, blocks)
+    return blocks
+
+
+_library_read_text = RawPageFitz._preprocess_text
+
+
 # --- Paragraphs ---------------------------------------------------------------
 
 
@@ -72,6 +86,12 @@ def _first_word_width(row) -> float:
             start = char.bbox[0] if start is None else start
             end = char.bbox[2]
     return (end or 0) - (start or 0)
+
+
+def _extent(row):
+    """Left and right end of a row's text, without the spaces around it."""
+    letters = [c.bbox for line in row for s in line.spans for c in getattr(s, "chars", []) if not c.c.isspace()]
+    return (letters[0][0], letters[-1][2]) if letters else (row[0].bbox[0], row[-1].bbox[2])
 
 
 def _look(row):
@@ -90,9 +110,42 @@ def _starts_paragraph(above, row, right: float) -> bool:
     a, b = _look(above), _look(row)
     if a and b and (abs(a[0] - b[0]) > 1 or a[1] != b[1]):
         return True
-    # The next word would have fitted, so this row ended on purpose.
     size = b[0] if b else 10
+    if _cell_edge:
+        # Too far left of the row above for that to be an indent, and not centered or aligned right.
+        (x0, x1), (y0, y1) = _extent(above), _extent(row)
+        if x0 - y0 > 3 * size and abs(x0 + x1 - y0 - y1) > 2 * size and abs(x1 - y1) > size:
+            return True
+    # The next word would have fitted, so this row ended on purpose.
     return right - above[-1].bbox[2] > _first_word_width(row) + 0.35 * size
+
+
+_cell_edge = 0  # Right edge of the table cell being grouped into paragraphs, or 0 outside tables.
+
+
+def _parse_block(self, *ratios):
+    """Text in a table cell can use the whole cell, so that's what tells whether a row ended on purpose."""
+    global _cell_edge
+    _cell_edge = self.parent.working_bbox.x1 - CELL_PADDING if isinstance(self.parent, Cell) else 0
+    try:
+        return _library_parse_block(self, *ratios)
+    finally:
+        _cell_edge = 0
+
+
+_library_parse_block = Blocks.parse_block
+
+
+def _space_out(above, row):
+    """Rows of one paragraph are joined, so their words need a space in between."""
+    last, first = above[-1].spans[-1], row[0].spans[0]
+    if not (isinstance(last, TextSpan) and isinstance(first, TextSpan) and last.chars and first.chars):
+        return
+    a, b = last.chars[-1], first.chars[0]
+    if a.c.isspace() or b.c.isspace() or a.c in "-\u00ad" or max(a.c, b.c) >= "\u2e80":  # Chinese and Japanese use no spaces.
+        return
+    space = Char({"c": " ", "bbox": (a.bbox[2], a.bbox[1], a.bbox[2], a.bbox[3])})
+    last.chars.append(space)
 
 
 def _split_paragraphs(self, *_ratios):
@@ -101,13 +154,15 @@ def _split_paragraphs(self, *_ratios):
         row.sort_in_line_order()
     if len(rows) == 1 or not self[0].is_horizontal_text:
         return rows if len(rows) == 1 else [self]
-    right = max(row[-1].bbox[2] for row in rows)
+    right = max(_cell_edge, *(row[-1].bbox[2] for row in rows))
     result, current = [], Lines()
     current.extend(rows[0])
     for above, row in zip(rows, rows[1:]):
         if _starts_paragraph(above, row, right):
             result.append(current)
             current = Lines()
+        else:
+            _space_out(above, row)
         current.extend(row)
     result.append(current)
     return result
@@ -486,6 +541,8 @@ def _tidy_text(document):
 
 
 def convert(source: str, target: str):
+    RawPageFitz._preprocess_text = _read_text
+    Blocks.parse_block = _parse_block
     Lines.split_vertically_by_text = _split_paragraphs
     TextBlock.make_docx = _write_block_with_rule
     TextBlock.parse_relative_line_spacing = _set_line_spacing

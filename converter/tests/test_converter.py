@@ -556,3 +556,45 @@ def test_unknown_fonts_become_sans_serif(client):
     with pymupdf.open(stream=post(client, "word-to-pdf", out.getvalue()).content) as p:
         used = {s["text"]: s["font"] for b in p[0].get_text("dict")["blocks"] for l in b.get("lines", []) for s in l["spans"]}
     assert "Sans" in used["Poppins"] and "Serif" in used["Playfair Display"]
+
+
+def test_drawn_bold_and_italic_are_kept(client):
+    """PDFs without bold or italic fonts outline or slant the regular one instead."""
+    d = pymupdf.open()
+    page = d.new_page()
+    page.insert_text((72, 100), "Plain words", fontsize=12)
+    page.insert_text((72, 140), "Heavy words", fontsize=12, render_mode=2, border_width=0.04, color=(0, 0, 0), fill=(0, 0, 0))
+    page.insert_text((72, 180), "Hollow words", fontsize=12, render_mode=1, border_width=0.04)
+    page.insert_text((72, 220), "Leaning words", fontsize=12, morph=(pymupdf.Point(72, 220), pymupdf.Matrix(1, 0, -0.21, 1, 0, 0)))
+    page.insert_text((300, 400), "Turned words", fontsize=12, rotate=90)
+    runs = {r.text.strip(): r for p in to_docx(client, d).paragraphs for r in p.runs if r.text.strip()}
+    assert runs["Heavy words"].bold and not runs["Heavy words"].italic
+    assert runs["Leaning words"].italic and not runs["Leaning words"].bold
+    for name in ("Plain words", "Hollow words"):
+        assert not runs[name].bold and not runs[name].italic
+    assert not any(r.italic for t, r in runs.items() if t.startswith("Turned"))
+
+
+def test_short_lines_in_a_cell_stay_apart(client):
+    d = pymupdf.open()
+    page = d.new_page()
+    page.draw_rect((72, 100, 252, 170), color=(0, 0, 0))
+    page.draw_line((72, 200), (252, 200), color=(0, 0, 0))
+    page.draw_rect((72, 170, 252, 200), color=(0, 0, 0))
+    for y, x, text in ((118, 120, "Code: ZC3M2P"), (136, 130, "Ticket: 175156238"), (154, 80, "Agency: WEB")):
+        page.insert_text((x, y), text, fontsize=12)
+    result = to_docx(client, d)
+    lines = [p.text.strip() for t in result.tables for row in t.rows for c in row.cells for p in c.paragraphs]
+    assert {"Code: ZC3M2P", "Ticket: 175156238", "Agency: WEB"} <= set(lines)
+
+
+def test_joined_lines_keep_their_words_apart(client):
+    d = pymupdf.open()
+    page = d.new_page()
+    font = pymupdf.Font(fontfile="/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf")
+    writer = pymupdf.TextWriter(page.rect)
+    for i, text in enumerate(("Tuyến đường sắt này được bình chọn là đẹp nhất,", "đáng trải nghiệm nhất thế giới trong năm vừa rồi", "đó.")):
+        writer.append((72, 100 + i * 24), text, font=font, fontsize=20)
+    writer.write_text(page)
+    text = " ".join(" ".join(p.text for p in to_docx(client, d).paragraphs).split())
+    assert "nhất, đáng" in text and "rồi đó" in text
