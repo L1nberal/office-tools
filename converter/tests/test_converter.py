@@ -400,7 +400,10 @@ def test_unreadable_pdf_pages_become_pictures(client, monkeypatch, tmp_path):
     source.write_bytes(pdf(pages=3))
     pdf_layout.convert(str(source), str(tmp_path / "out.docx"))
     result = docx.Document(tmp_path / "out.docx")
-    assert len(result.inline_shapes) == 1
+    # Anchored to the page: Word hides a picture in the text when a section ends right after it.
+    pictures = result.element.body.xpath(".//wp:anchor")
+    assert len(pictures) == 1 and not result.inline_shapes
+    assert pictures[0].xpath("./wp:positionV[@relativeFrom='page']/wp:posOffset")[0].text == "0"
     assert "half written" not in "\n".join(p.text for p in result.paragraphs)
 
 
@@ -460,3 +463,22 @@ def test_pictures_neither_hide_text_nor_add_pages(client):
     result.save(out)
     with pymupdf.open(stream=post(client, "word-to-pdf", out.getvalue()).content) as p:
         assert len(p) == 2 and "Point number 6" in p[1].get_text()
+
+
+def test_icons_beside_text_keep_the_page_editable(client):
+    d = pymupdf.open()
+    for _ in range(2):
+        page = d.new_page()
+        for x, label in ((72, "me@example.com"), (250, "Da Nang")):
+            shape = page.new_shape()
+            shape.draw_circle((x + 6, 96), 6)
+            shape.draw_bezier((x + 2, 96), (x + 4, 90), (x + 8, 102), (x + 10, 96))
+            shape.finish(color=None, fill=(0, 0, 0), even_odd=True)
+            shape.commit()
+            page.insert_text((x + 18, 100), label, fontsize=11)
+        for i in range(3):
+            page.insert_text((72, 114 + i * 14), f"Line {i} of the summary below the contact row", fontsize=11)
+    result = to_docx(client, d)
+    text = "\n".join(p.text for p in result.paragraphs)
+    assert text.count("me@example.com") == 2 and text.count("Line 2 of the summary") == 2
+    assert result.element.body.xpath(".//pic:pic")

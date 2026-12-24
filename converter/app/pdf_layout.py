@@ -14,7 +14,7 @@ from docx.oxml.ns import nsdecls, qn
 from docx.shared import Pt
 from pdf2docx import Converter
 from pdf2docx.common.Collection import Collection
-from pdf2docx.common.docx import set_columns
+from pdf2docx.common.docx import add_float_image, set_columns
 from pdf2docx.image.ImageBlock import ImageBlock
 from pdf2docx.layout.Blocks import Blocks
 from pdf2docx.layout.Section import Section
@@ -24,6 +24,7 @@ from pdf2docx.shape.Shape import Hyperlink, Stroke
 from pdf2docx.image.ImageSpan import ImageSpan
 from pdf2docx.text.Lines import Lines
 from pdf2docx.text.TextBlock import TextBlock
+from pdf2docx.text.TextSpan import TextSpan
 from pdf2docx.common.share import TextAlignment
 
 BULLETS = {
@@ -72,8 +73,8 @@ def _first_word_width(row) -> float:
 
 
 def _look(row):
-    """Size and weight of a row's main text."""
-    spans = [s for line in row for s in line.spans if getattr(s, "text", "").strip()]
+    """Size and weight of a row's main text. Icons count as pictures, which have neither."""
+    spans = [s for line in row for s in line.spans if isinstance(s, TextSpan) and s.text.strip()]
     if not spans:
         return None
     main = max(spans, key=lambda s: len(s.text))
@@ -441,14 +442,21 @@ def _add_picture_page(document, page, started: bool):
     image = io.BytesIO(page.get_pixmap(dpi=150).tobytes("png"))
     p = document.add_paragraph()
     p.paragraph_format.space_after = Pt(0)
-    p.add_run().add_picture(image, width=Pt(page.rect.width), height=Pt(page.rect.height - 20))
+    # Placed on the page itself. In the text, Word gives it the tiny line height of the section mark and hides it.
+    add_float_image(p, image, width=page.rect.width, pos_x=0, pos_y=0)
 
 
 def _shrink_section_marks(document):
     """The empty paragraphs that end a section would push the text below them down."""
     for mark in document.element.body.xpath("./w:p[w:pPr/w:sectPr][not(w:r)]"):
-        spacing = parse_xml(f'<w:spacing {nsdecls("w")} w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>')
         properties = mark.pPr
+        above = mark.getprevious()
+        if above is not None and above.tag == qn("w:p") and above.xpath(".//wp:inline"):
+            # Word joins the mark to the line above, and its line height would hide a picture there.
+            above.get_or_add_pPr().append(properties.sectPr)
+            mark.getparent().remove(mark)
+            continue
+        spacing = parse_xml(f'<w:spacing {nsdecls("w")} w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>')
         for old in properties.findall(qn("w:spacing")):
             properties.remove(old)
         properties.sectPr.addprevious(spacing)
