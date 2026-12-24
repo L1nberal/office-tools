@@ -18,9 +18,9 @@ function Sheet({ format }: { format: Format }) {
   );
 }
 
-export function ogImage(heading: string, formats: Format[]) {
+export function ogImage(heading: string, formats: Format[], background = "#ffc933") {
   return new ImageResponse(
-    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 72, background: "#eef3f0", color: "#13201b" }}>
+    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 72, background, color: "#17132b" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 28 }}>
         {formats.map((f) => (
           <Sheet key={f} format={f} />
@@ -28,7 +28,7 @@ export function ogImage(heading: string, formats: Format[]) {
       </div>
       <div style={{ display: "flex", flexDirection: "column" }}>
         <div style={{ fontSize: 72, lineHeight: 1.1, letterSpacing: -2 }}>{heading}</div>
-        <div style={{ marginTop: 20, fontSize: 34, color: "#08693f" }}>{SITE.name}</div>
+        <div style={{ marginTop: 20, fontSize: 34 }}>{SITE.name}</div>
       </div>
     </div>,
     ogSize,

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { withExtension } from "./format";
-import { buildPayload, colorProblem, contrastRatio, PRESETS, toUtf8Binary } from "./qr";
+import {
+  buildPayload, colorProblem, contrastRatio, correctionFor, PRESETS, readTextPage, textPageSite, textPageUrl, toUtf8Binary,
+} from "./qr";
 import { checkRateLimit, clientKey, LIMIT, WINDOW_MS } from "./rate-limit";
 import { TOOLS } from "./tools";
 
@@ -40,6 +42,25 @@ describe("QR payloads", () => {
     expect(card).toContain("ORG:A\\; B");
     expect(card).not.toContain("EMAIL");
     expect(buildPayload({ type: "contact", name: "Cher", phone: "", email: "", company: "", website: "" })).toContain("N:;Cher;;;");
+  });
+  it("carries text to its page and back", () => {
+    for (const text of ["Hello", "Xin chào các bạn 🎉\n<b>dòng hai</b>", "???>>>~~~ÿ"]) {
+      const url = textPageUrl("https://a.co", text);
+      expect(url).toMatch(/^https:\/\/a\.co\/t#[\w-]+$/);
+      expect(readTextPage(new URL(url).hash)).toBe(text);
+    }
+    for (const bad of ["", "#", "#%%%", "#_w"]) expect(readTextPage(bad)).toBeNull();
+  });
+  it("points text pages at an address phones can open", () => {
+    expect(textPageSite("https://a.co", "https://preview.b.co")).toEqual({ url: "https://a.co", reachable: true });
+    expect(textPageSite("http://localhost:4005", "http://localhost:4005").reachable).toBe(false);
+    expect(textPageSite("http://localhost:4005", "http://192.168.1.5:4005")).toEqual({ url: "http://192.168.1.5:4005", reachable: true });
+  });
+  it("favors large dots for long content and recovery under a picture", () => {
+    expect(correctionFor("auto", "short", false)).toBe("M");
+    expect(correctionFor("auto", "ệ".repeat(40), false)).toBe("L");
+    expect(correctionFor("Q", "x".repeat(200), false)).toBe("Q");
+    expect(correctionFor("L", "short", true)).toBe("H");
   });
   it("encodes accents as UTF-8 bytes", () => {
     expect(toUtf8Binary("ệ")).toBe("\xe1\xbb\x87");

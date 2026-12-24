@@ -7,5 +7,5 @@ export const alt = "QR code generator";
 
 export default function Image() {
   const tool = getTool("qr-code-generator");
-  return ogImage(tool.heading, [tool.from, tool.to]);
+  return ogImage(tool.heading, [tool.from, tool.to], tool.color);
 }

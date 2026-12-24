@@ -25,9 +25,7 @@ export function DropZone({ accept, label, hint, onFile }: {
         const file = e.dataTransfer.files[0];
         if (file) onFile(file);
       }}
-      className={`flex min-h-64 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition-colors focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-brand ${
-        over ? "border-brand bg-brand-soft" : "border-[#9db0a7] bg-white hover:border-brand"
-      }`}
+      className={`sheet group flex min-h-72 cursor-pointer flex-col items-center justify-center p-6 text-center focus-within:outline-3 focus-within:outline-offset-4 focus-within:outline-ink ${over ? "scale-[1.02]" : ""}`}
     >
       <input
         id={id}
@@ -40,8 +38,8 @@ export function DropZone({ accept, label, hint, onFile }: {
           if (file) onFile(file);
         }}
       />
-      <span className="btn-main text-lg">{label}</span>
-      <span className="mt-3 hidden text-muted sm:block">or drop it here</span>
+      <span className="btn-main text-lg group-hover:bg-brand">{label}</span>
+      <span className="mt-3 hidden text-muted sm:block">{over ? "Let go to add it" : "or drop it here"}</span>
       <span className="mt-3 text-sm text-muted">{hint}</span>
     </label>
   );

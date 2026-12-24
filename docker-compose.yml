@@ -15,7 +15,7 @@ services:
     environment:
       CONVERTER_URL: http://converter:8000
     # Only this machine can reach it directly; visitors come through Caddy.
-    ports: ["127.0.0.1:${WEB_PORT:-4005}:3000"]
+    ports: ["${WEB_BIND:-127.0.0.1}:${WEB_PORT:-4005}:3000"]
     networks: [public, converter]
     depends_on:
       converter: { condition: service_healthy }

@@ -26,7 +26,7 @@ export default function Page() {
         We log which tool ran, how large the file was, how long it took and whether it worked. We don&apos;t log file names
         or contents.
       </p>
-      <p>The QR code generator runs in your browser. What you type and any logo you add are not sent to our server.</p>
+      <p>The QR code generator runs in your browser. What you type and any picture you add are not sent to our server. A text code can open a page on this site that shows your message. The message is part of the link itself, in a section that browsers don&apos;t send to servers, and that page has no analytics or ads. Anyone who scans the code can read it.</p>
       <h2>Your IP address</h2>
       <p>
         To stop one visitor from overloading the service, we count recent conversions by IP address. The count is held in

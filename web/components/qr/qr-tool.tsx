@@ -1,73 +1,80 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { track } from "@/lib/analytics";
-import { buildPayload, colorProblem, PRESETS, type QrContent } from "@/lib/qr";
+import {
+  buildPayload, colorProblem, type Correction, correctionFor, DENSE_ABOVE, PRESETS, type QrContent, textPageSite, textPageUrl,
+} from "@/lib/qr";
+import { SITE } from "@/lib/site";
 import { useObjectUrl } from "../convert/result";
+import { Choices } from "./choices";
 import { ContentForm, EMPTY } from "./content-form";
-import { renderSvg, scans, SIZE, toPng } from "./render";
+import { type Picture, PictureForm } from "./picture-form";
+import { type QrInput, renderSvg, scans, SIZE, toPng } from "./render";
 import { StyleForm } from "./style-form";
 
 const EXAMPLE = "https://example.com";
 
-type Output = { svg: Blob | null; preview: Blob | null; status: "checking" | "scans" | "unreadable" | "too-long" };
+type Output = {
+  /** What this code was made from. It's out of date once this differs from the current input. */
+  input: QrInput;
+  svg: Blob | null;
+  preview: Blob | null;
+  dots: number;
+  status: "checking" | "scans" | "unreadable" | "too-long";
+};
 
 export function QrTool() {
   const [type, setType] = useState<QrContent["type"]>("link");
   const [contents, setContents] = useState<typeof EMPTY>(EMPTY);
+  const [asPage, setAsPage] = useState(true);
   const [style, setStyle] = useState(PRESETS[1].style);
   const [margin, setMargin] = useState(0.1);
-  const [correction, setCorrection] = useState<"L" | "M" | "Q" | "H">("M");
-  const [logo, setLogo] = useState<string | null>(null);
-  const [logoError, setLogoError] = useState(false);
+  const [correction, setCorrection] = useState<Correction>("auto");
+  const [picture, setPicture] = useState<Picture | null>(null);
   const [size, setSize] = useState(1000);
-  const [output, setOutput] = useState<Output>({ svg: null, preview: null, status: "checking" });
-  const logoInput = useRef<HTMLInputElement>(null);
+  const [output, setOutput] = useState<Output | null>(null);
 
-  const payload = buildPayload(contents[type]);
-  const url = useObjectUrl(output.preview);
+  const site = textPageSite(SITE.url, typeof window === "undefined" ? SITE.url : window.location.origin);
+  const plain = buildPayload(contents[type]);
+  const payload = plain && type === "text" && asPage ? textPageUrl(site.url, plain) : plain;
+
+  const input = useMemo<QrInput>(() => {
+    const data = payload || EXAMPLE;
+    return { data, style, margin, correction: correctionFor(correction, data, Boolean(picture)), picture };
+  }, [payload, style, margin, correction, picture]);
+
+  // An older code must never be shown as finished or downloaded as if it held the new content.
+  const current = output?.input === input ? output : null;
+  const status = current?.status ?? "checking";
+  const url = useObjectUrl(output?.preview ?? null);
   const colors = colorProblem([style.color, style.cornerColor, ...(style.color2 ? [style.color2] : [])], style.background);
 
   useEffect(() => {
-    let current = true;
-    const data = payload || EXAMPLE;
+    let active = true;
     const timer = setTimeout(async () => {
-      let svg: Blob;
       try {
-        svg = await renderSvg({ data, style, margin, correction: logo ? "H" : correction, logo });
+        const { svg, dots } = await renderSvg(input);
+        const preview = await toPng(svg, SIZE);
+        if (!active) return;
+        setOutput({ input, svg, preview, dots, status: "checking" });
+        const ok = await scans(svg, input.data).catch(() => false);
+        if (active) setOutput({ input, svg, preview, dots, status: ok ? "scans" : "unreadable" });
       } catch {
-        if (current) setOutput({ svg: null, preview: null, status: "too-long" });
-        return;
+        if (active) setOutput({ input, svg: null, preview: null, dots: 0, status: "too-long" });
       }
-      const preview = await toPng(svg, SIZE);
-      if (!current) return;
-      setOutput({ svg, preview, status: "checking" });
-      const ok = await scans(svg, data).catch(() => false);
-      if (current) setOutput({ svg, preview, status: ok ? "scans" : "unreadable" });
     }, 150);
     return () => {
-      current = false;
+      active = false;
       clearTimeout(timer);
     };
-  }, [payload, style, margin, correction, logo]);
+  }, [input]);
 
-  const pickLogo = async (file: File | undefined) => {
-    if (!file) return;
-    const dataUrl = await new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.readAsDataURL(file);
-    });
-    const image = new Image();
-    image.src = dataUrl;
-    const ok = file.size <= 5 * 1024 * 1024 && (await image.decode().then(() => true, () => false));
-    setLogoError(!ok);
-    if (ok) setLogo(dataUrl);
-  };
+  const ready = Boolean(payload && current?.svg);
 
   const save = async (format: "png" | "svg") => {
-    if (!output.svg) return;
-    const blob = format === "svg" ? output.svg : await toPng(output.svg, size);
+    if (!current?.svg) return;
+    const blob = format === "svg" ? current.svg : await toPng(current.svg, size);
     if (!blob) return;
     const href = URL.createObjectURL(blob);
     Object.assign(document.createElement("a"), { href, download: `qr-code.${format}` }).click();
@@ -75,56 +82,56 @@ export function QrTool() {
     track("tool_download", { tool: "qr-code-generator", format });
   };
 
-  const ready = Boolean(payload && output.svg);
+  const dense = (current?.dots ?? 0) > DENSE_ABOVE;
   const problem =
-    output.status === "too-long"
-      ? "That's too much content for one QR code. Shorten it, or choose lower damage resistance."
+    status === "too-long"
+      ? "That's too much content for one QR code. Shorten it, or remove the picture."
       : (colors ??
-        (output.status === "unreadable"
-          ? "Our scan test couldn't read this design. Try simpler dots, a wider margin or stronger colors."
-          : null));
+        (status === "unreadable"
+          ? "Our scan test couldn't read this design. Try simpler dots, a smaller picture or stronger colors."
+          : dense
+            ? "This much content makes the dots very small, and many phones will struggle. Shorten it, or put it on a web page and link to that."
+            : null));
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
-      <div className="grid min-w-0 gap-8 rounded-2xl border border-line bg-white p-4 sm:p-6">
+      <div className="sheet grid min-w-0 gap-10 p-5 sm:p-8">
         <ContentForm
           content={contents[type]}
           onType={setType}
           onChange={(content) => setContents((all) => ({ ...all, [content.type]: content }))}
+          textOptions={
+            <div>
+              <Choices
+                label="When someone scans it"
+                value={asPage ? "page" : "plain"}
+                options={[["page", "Open as a page"], ["plain", "Plain text only"]]}
+                onChange={(v) => setAsPage(v === "page")}
+              />
+              <p className="mt-2 text-[15px] text-muted">
+                {!asPage
+                  ? "Many phone cameras show nothing for plain text. People may need a QR scanner app."
+                  : site.reachable
+                    ? "The code opens a page showing your text, so ordinary phone cameras can read it."
+                    : "This site is only running on this computer, so phones can't open the page yet. It will work once the site is online."}
+              </p>
+            </div>
+          }
         />
+        <PictureForm picture={picture} onChange={setPicture} />
         <StyleForm style={style} onChange={setStyle} />
         <fieldset>
-          <legend className="mb-3 text-lg font-bold">Logo and size</legend>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div>
-              <span className="mb-1 block text-[15px] font-medium">Logo</span>
-              <input
-                ref={logoInput}
-                type="file"
-                accept="image/png,image/jpeg,image/svg+xml,image/webp"
-                aria-label="Logo image"
-                className="sr-only"
-                tabIndex={-1}
-                onChange={(e) => {
-                  pickLogo(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-              {logo ? (
-                <button type="button" className="btn-plain w-full" onClick={() => setLogo(null)}>Remove logo</button>
-              ) : (
-                <button type="button" className="btn-plain w-full" onClick={() => logoInput.current?.click()}>Add a logo</button>
-              )}
-              {logoError && <p role="alert" className="mt-1 text-sm text-alert">Choose a PNG, JPG, SVG or WebP under 5 MB.</p>}
-            </div>
+          <legend className="legend">Fine-tuning</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1 block text-[15px] font-medium">Damage resistance</span>
               <select
                 className="field disabled:bg-desk"
-                value={logo ? "H" : correction}
-                disabled={Boolean(logo)}
-                onChange={(e) => setCorrection(e.target.value as typeof correction)}
+                value={picture ? "H" : correction}
+                disabled={Boolean(picture)}
+                onChange={(e) => setCorrection(e.target.value as Correction)}
               >
+                <option value="auto">Automatic</option>
                 <option value="L">Low, fewest dots</option>
                 <option value="M">Medium</option>
                 <option value="Q">High</option>
@@ -143,16 +150,16 @@ export function QrTool() {
         </fieldset>
       </div>
 
-      <div className="rounded-2xl border border-line bg-white p-4 sm:p-6 lg:sticky lg:top-6">
-        <div className="mx-auto aspect-square max-w-80 overflow-hidden rounded-xl border border-line">
+      <div className="sheet p-5 sm:p-8 lg:sticky lg:top-6">
+        <div className="mx-auto mt-4 aspect-square max-w-80 overflow-hidden rounded-lg">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {url && <img src={url} alt="Your QR code" className={`size-full ${payload ? "" : "opacity-40"}`} />}
+          {url && <img src={url} alt="Your QR code" className={`size-full ${payload && current ? "" : "opacity-40"}`} />}
         </div>
         <p role="status" className={`mt-3 min-h-14 text-[15px] ${problem ? "font-medium text-alert" : "text-muted"}`}>
           {problem ??
             (!payload
               ? "This is an example. Add your content to make your own."
-              : output.status === "scans"
+              : status === "scans"
                 ? "Scan test passed. Try it with your phone too."
                 : "Checking that it scans…")}
         </p>
@@ -164,8 +171,8 @@ export function QrTool() {
             ))}
           </select>
         </label>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <button type="button" className="btn-main" disabled={!ready} onClick={() => save("png")}>Download PNG</button>
+        <div className="mt-4 grid gap-2.5">
+          <button type="button" className="btn-main text-lg" disabled={!ready} onClick={() => save("png")}>Download PNG</button>
           <button type="button" className="btn-plain" disabled={!ready} onClick={() => save("svg")}>Download SVG</button>
         </div>
       </div>

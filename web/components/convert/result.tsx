@@ -42,7 +42,7 @@ export function Result({ tool, source, result, onReset }: {
   if (tool.slug === "remove-background") return <Cutout source={source} result={result} name={name} again={again} />;
 
   return (
-    <div className="rounded-2xl border border-line bg-white p-6">
+    <div className="sheet p-6 pr-10 sm:p-8 sm:pr-12">
       <div className="flex flex-wrap items-center gap-5" role="status">
         <FileSheet format={tool.to} className="w-14" />
         <div className="min-w-0 flex-1 basis-52">

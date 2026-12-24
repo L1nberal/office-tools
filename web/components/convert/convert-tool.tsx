@@ -85,7 +85,7 @@ export function ConvertTool({ slug }: { slug: string }) {
   if (state.step === "working") {
     const uploading = state.uploaded < 1;
     return (
-      <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-line bg-white p-6 text-center" role="status">
+      <div className="flex min-h-64 flex-col items-center justify-center sheet p-6 text-center" role="status">
         <FileSheet format={tool.to} className="w-14" />
         <p className="mt-4 text-lg font-semibold">{uploading ? "Uploading" : working}…</p>
         <p className="filename max-w-full truncate text-muted">{state.file.name}</p>

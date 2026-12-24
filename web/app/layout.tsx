@@ -1,15 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Schibsted_Grotesk } from "next/font/google";
+import { Dela_Gothic_One, Schibsted_Grotesk } from "next/font/google";
 import Link from "next/link";
 import { GoogleTags } from "@/components/google";
 import { JsonLd } from "@/components/json-ld";
 import { PrivacyChoices } from "@/components/privacy-choices";
+import { SiteNav } from "@/components/site-nav";
 import { siteJsonLd } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 import { TOOLS } from "@/lib/tools";
 import "./globals.css";
 
 const grotesk = Schibsted_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--font-grotesk" });
+const dela = Dela_Gothic_One({ weight: "400", subsets: ["latin", "latin-ext"], variable: "--font-dela" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -23,7 +25,7 @@ export const viewport: Viewport = { themeColor: "#ffffff" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={grotesk.variable}>
+    <html lang="en" className={`${grotesk.variable} ${dela.variable}`}>
       <head>
         <GoogleTags />
       </head>
@@ -31,25 +33,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:bg-white focus:p-2">
           Skip to content
         </a>
-        <header className="border-b border-line">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-1 px-4 py-3 sm:px-6">
-            <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
+        <header>
+          <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-x-8 px-4 pt-3 sm:px-6">
+            <Link href="/" className="sign flex items-center gap-2.5 pb-2 text-lg">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/icon.svg" alt="" width={28} height={28} />
               {SITE.name}
             </Link>
-            <nav aria-label="Tools" className="-mx-4 flex max-w-[100vw] gap-x-5 overflow-x-auto px-4 text-[15px] whitespace-nowrap sm:mx-0 sm:px-0">
-              {TOOLS.map((t) => (
-                <Link key={t.slug} href={`/${t.slug}`} className="py-2 text-muted hover:text-ink hover:underline">
-                  {t.name}
-                </Link>
-              ))}
-            </nav>
+            <SiteNav />
           </div>
         </header>
         <main id="main">{children}</main>
-        <footer className="mt-24 border-t border-line bg-desk text-[15px]">
-          <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-[2fr_1fr] sm:px-6">
+        <footer className="bg-ink text-[15px] text-white">
+          <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-[2fr_1fr] sm:px-6">
             <nav aria-label="All tools" className="grid grid-cols-2 gap-2">
               {TOOLS.map((t) => (
                 <Link key={t.slug} href={`/${t.slug}`} className="hover:underline">

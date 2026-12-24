@@ -66,6 +66,44 @@ export function toUtf8Binary(text: string) {
   return Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join("");
 }
 
+const isLocalUrl = (url: string) => /^https?:\/\/(localhost|127\.|\[::1\])/.test(url);
+
+/**
+ * Many phone cameras ignore plain text and only act on links, so text codes can open a page that shows the
+ * message. It sits after the "#", which browsers never send to a server.
+ */
+export function textPageUrl(siteUrl: string, text: string) {
+  return `${siteUrl}/t#${btoa(toUtf8Binary(text)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
+}
+
+/** The message in a text page's address, or null when the link is damaged. */
+export function readTextPage(hash: string) {
+  try {
+    const binary = atob(hash.replace(/^#/, "").replace(/-/g, "+").replace(/_/g, "/"));
+    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(binary, (c) => c.charCodeAt(0))) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Where text pages live: the public site, or the address in use while it has none. */
+export function textPageSite(siteUrl: string, currentOrigin: string) {
+  const url = isLocalUrl(siteUrl) ? currentOrigin : siteUrl;
+  return { url, reachable: !isLocalUrl(url) };
+}
+
+/** Codes with more dots per side than this stop scanning from slightly blurred phone photos. */
+export const DENSE_ABOVE = 57;
+
+export type Correction = "auto" | "L" | "M" | "Q" | "H";
+
+/** Long content gets less error correction, because larger dots help scanning more. */
+export function correctionFor(choice: Correction, data: string, hasPicture: boolean) {
+  if (hasPicture) return "H";
+  if (choice !== "auto") return choice;
+  return new TextEncoder().encode(data).length > 100 ? "L" : "M";
+}
+
 function luminance(hex: string) {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const v = parseInt(hex.slice(i, i + 2), 16) / 255;

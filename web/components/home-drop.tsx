@@ -19,7 +19,7 @@ export function HomeDrop() {
 
   const options = toolsFor(file.name);
   return (
-    <div className="min-h-64 rounded-2xl border border-line bg-white p-6" aria-live="polite">
+    <div className="sheet min-h-72 p-6 pr-10" aria-live="polite">
       <p className="filename font-semibold break-all">{file.name}</p>
       <p className="text-muted">
         {options.length ? "What would you like to do with it?" : "None of the tools can open this kind of file."}
@@ -29,7 +29,8 @@ export function HomeDrop() {
           <button
             key={t.slug}
             type="button"
-            className="flex cursor-pointer items-center gap-4 rounded-xl border border-line p-3 text-left font-semibold hover:border-ink"
+            className="flex cursor-pointer items-center gap-4 rounded-lg p-3 text-left font-semibold hover:underline"
+            style={{ background: t.color }}
             onClick={() => {
               handOff(file);
               router.push(`/${t.slug}`);
@@ -40,7 +41,7 @@ export function HomeDrop() {
           </button>
         ))}
       </div>
-      <button type="button" className="mt-4 cursor-pointer font-semibold text-brand underline" onClick={() => setFile(null)}>
+      <button type="button" className="mt-4 cursor-pointer font-semibold underline" onClick={() => setFile(null)}>
         Choose a different file
       </button>
     </div>

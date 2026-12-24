@@ -3,11 +3,11 @@ import type { Format, Tool } from "@/lib/tools";
 export const FORMAT_COLORS: Record<Format, string> = {
   PDF: "#b3261e",
   DOCX: "#1f56b0",
-  MD: "#3d4a45",
+  MD: "#4a4560",
   JPG: "#a15c00",
   PNG: "#7b3a9e",
-  QR: "#13201b",
-  URL: "#08693f",
+  QR: "#17132b",
+  URL: "#2d3fe0",
 };
 
 /** A sheet of paper with a folded corner, labeled with its format. Decorative. */

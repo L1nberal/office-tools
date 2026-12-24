@@ -24,15 +24,16 @@ function Field({ label, ...input }: { label: string } & React.ComponentProps<"in
   );
 }
 
-export function ContentForm({ content, onType, onChange }: {
+export function ContentForm({ content, textOptions, onType, onChange }: {
   content: QrContent;
+  textOptions: React.ReactNode;
   onType: (type: QrContent["type"]) => void;
   onChange: (content: QrContent) => void;
 }) {
   const set = (patch: object) => onChange({ ...content, ...patch } as QrContent);
   return (
     <fieldset>
-      <legend className="mb-3 text-lg font-bold">Content</legend>
+      <legend className="legend">Content</legend>
       <div className="mb-4 flex flex-wrap gap-2">
         {(Object.keys(LABELS) as QrContent["type"][]).map((type) => (
           <button
@@ -40,7 +41,7 @@ export function ContentForm({ content, onType, onChange }: {
             type="button"
             aria-pressed={content.type === type}
             onClick={() => onType(type)}
-            className="min-h-10 cursor-pointer rounded-full border border-line px-4 text-[15px] font-medium hover:border-ink aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white"
+            className="chip"
           >
             {LABELS[type]}
           </button>
@@ -53,9 +54,10 @@ export function ContentForm({ content, onType, onChange }: {
         {content.type === "text" && (
           <label className="block">
             <span className="mb-1 block text-[15px] font-medium">Text</span>
-            <textarea className="field" rows={3} value={content.text} onChange={(e) => set({ text: e.target.value })} />
+            <textarea className="field" rows={4} value={content.text} onChange={(e) => set({ text: e.target.value })} />
           </label>
         )}
+        {content.type === "text" && textOptions}
         {content.type === "wifi" && (
           <>
             <Field label="Network name" value={content.ssid} onChange={(e) => set({ ssid: e.target.value })} />

@@ -7,6 +7,8 @@ export type Format = "PDF" | "DOCX" | "MD" | "JPG" | "PNG" | "QR" | "URL";
 
 export type Tool = {
   slug: string;
+  /** The color of the tool's folder. Dark text goes on it. */
+  color: string;
   /** Short name for navigation and cards. */
   name: string;
   /** <title>, at most 45 characters, because the site name is added after it. */
@@ -44,6 +46,7 @@ const LIMITS =
 export const TOOLS: Tool[] = [
   {
     slug: "pdf-to-word",
+    color: "#ff8466",
     name: "PDF to Word",
     title: "PDF to Word Converter: Free, Editable DOCX",
     description:
@@ -92,6 +95,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "word-to-pdf",
+    color: "#84a9ff",
     name: "Word to PDF",
     title: "Word to PDF Converter: DOCX to PDF Free",
     description:
@@ -140,6 +144,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "markdown-to-word",
+    color: "#ffc933",
     name: "Markdown to Word",
     title: "Markdown to Word Converter: MD to DOCX Free",
     description:
@@ -189,6 +194,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "word-to-markdown",
+    color: "#c6acff",
     name: "Word to Markdown",
     title: "Word to Markdown Converter: DOCX to MD Free",
     description:
@@ -237,6 +243,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "remove-background",
+    color: "#ff9fcf",
     name: "Remove background",
     title: "Remove Background from Image Free: PNG",
     description:
@@ -285,25 +292,26 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "qr-code-generator",
+    color: "#5fd6c4",
     name: "QR code generator",
     title: "QR Code Generator with Logo and Colors",
     description:
       "Create a free custom QR code with your logo, colors and dot styles. For links, Wi-Fi, contacts and more. Download PNG or SVG. Codes never expire.",
     heading: "Create a QR code in your own style",
-    lead: "Pick a style, add your colors and logo, and download a code that never expires.",
+    lead: "Pick a style, put your picture in the middle, and download a code that never expires.",
     card: "Design a code for a link, Wi-Fi or contact.",
     from: "URL",
     to: "QR",
     steps: [
       "Choose what the code should hold: a link, text, Wi-Fi login, email, phone number or contact.",
-      "Start from a style, then adjust the dots, corners and colors, or add a logo.",
+      "Put a photo or logo in the middle if you like, then choose a style and adjust the dots, corners and colors.",
       "Check that the scan test passes, then download a PNG for screens or an SVG for print.",
     ],
     sections: [
       {
         heading: "Codes that keep working",
         body: [
-          "Your content is stored in the pattern itself. There's no redirect through our site, no scan limit and nothing to renew, so the code works for as long as the link behind it does.",
+          "Your content is stored in the pattern itself. There's no scan limit and nothing to renew. A link code goes straight to your link, not through our site, so it works for as long as that link does.",
           "The trade-off is that a printed code can't be changed. If the address might move, point the code at a page on your own site that you can redirect later.",
         ],
       },
@@ -316,11 +324,12 @@ export const TOOLS: Tool[] = [
       },
     ],
     faq: [
-      { q: "Do these QR codes expire?", a: "No. They're static codes with your content stored directly inside, so there's nothing to expire or subscribe to." },
+      { q: "Do these QR codes expire?", a: "No. They're static codes with your content stored directly inside, so there's nothing to expire or subscribe to. A text code set to open as a page needs this site to be online, because the page shows the message." },
+      { q: "Why does my phone show nothing when I scan a text code?", a: "Many phone cameras only react to things they can open, such as links, Wi-Fi logins and contacts, and ignore plain text. Choose \"Open as a page\" and the code becomes a link that shows your message. Plain text codes still work in QR scanner apps." },
       { q: "Can I use them for my business?", a: "Yes. You can use the codes you make in commercial work, on packaging and in print, at no charge." },
       { q: "Should I download PNG or SVG?", a: "Use PNG for websites, documents and social posts. Use SVG for print and signs, because it stays sharp at any size." },
-      { q: "Will a logo stop the code from scanning?", a: "Usually not. Adding a logo switches on the highest error correction, which lets scanners recover the covered part. The scan test warns you if there's a problem." },
-      { q: "Do you see what I put in the code?", a: "No. Codes are made in your browser, and your text, Wi-Fi password and logo are never sent to our server." },
+      { q: "Will a picture in the middle stop the code from scanning?", a: "Usually not. Adding a picture switches on the highest error correction, which lets scanners recover the covered part. The scan test warns you if there's a problem." },
+      { q: "Do you see what I put in the code?", a: "No. Codes are made in your browser, and your text, Wi-Fi password and picture are never sent to our server. When a text code opens as a page, the message is in the part of the link that browsers keep to themselves, so our server doesn't receive it either." },
     ],
     related: ["remove-background", "markdown-to-word", "word-to-pdf"],
   },

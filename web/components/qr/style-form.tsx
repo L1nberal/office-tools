@@ -11,7 +11,7 @@ function PresetPreview({ style }: { style: QrStyle }) {
   useEffect(() => {
     let current = true;
     renderSvg({ data: "HELLO", style, margin: 0.1, correction: "M" })
-      .then((svg) => toPng(svg, SIZE))
+      .then(({ svg }) => toPng(svg, SIZE))
       .then((png) => current && setImage(png));
     return () => {
       current = false;
@@ -45,7 +45,7 @@ function Select<T extends string>({ label, value, options, onChange }: {
 
 function Color({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-[#a9b8b1] bg-white px-3 text-[15px] font-medium">
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-[#8f8ba3] bg-white px-3 text-[15px] font-medium">
       <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="size-7 cursor-pointer" />
       {label}
     </label>
@@ -57,7 +57,7 @@ export function StyleForm({ style, onChange }: { style: QrStyle; onChange: (styl
   return (
     <>
       <fieldset>
-        <legend className="mb-3 text-lg font-bold">Style</legend>
+        <legend className="legend">Style</legend>
         <div className="grid grid-cols-4 gap-2 sm:gap-3">
           {PRESETS.map((p) => (
             <button
@@ -65,7 +65,7 @@ export function StyleForm({ style, onChange }: { style: QrStyle; onChange: (styl
               type="button"
               aria-pressed={style === p.style}
               onClick={() => onChange(p.style)}
-              className="cursor-pointer rounded-xl border-2 border-line p-1.5 text-sm font-medium hover:border-ink aria-pressed:border-brand"
+              className="cursor-pointer rounded-lg p-1.5 text-sm font-medium hover:bg-desk aria-pressed:bg-ink aria-pressed:text-white"
             >
               <PresetPreview style={p.style} />
               <span className="mt-1 block truncate">{p.name}</span>
@@ -74,7 +74,7 @@ export function StyleForm({ style, onChange }: { style: QrStyle; onChange: (styl
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-3 text-lg font-bold">Shape and color</legend>
+        <legend className="legend">Shape and color</legend>
         <div className="grid gap-3 sm:grid-cols-3">
           <Select
             label="Dots"

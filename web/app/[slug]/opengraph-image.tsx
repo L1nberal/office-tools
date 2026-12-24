@@ -9,5 +9,5 @@ export const generateStaticParams = () => CONVERTERS.map(({ slug }) => ({ slug }
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const tool = getTool((await params).slug);
-  return ogImage(tool.heading, [tool.from, tool.to]);
+  return ogImage(tool.heading, [tool.from, tool.to], tool.color);
 }

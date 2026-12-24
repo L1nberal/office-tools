@@ -2,18 +2,19 @@
 
 @theme inline {
   --font-sans: var(--font-grotesk), system-ui, sans-serif;
+  --font-sign: var(--font-dela), "Arial Black", system-ui, sans-serif;
 }
 
 @theme {
-  --color-ink: #13201b;
-  --color-muted: #52625b;
-  --color-line: #d5deda;
-  --color-desk: #eef3f0;
-  --color-brand: #08693f;
-  --color-brand-dark: #054a2c;
-  --color-brand-soft: #dff1e7;
-  --color-alert: #a3271d;
-  --color-alert-soft: #fdeeec;
+  --color-ink: #17132b;
+  --color-muted: #55516a;
+  --color-line: #dcd9e6;
+  --color-desk: #f2f1f7;
+  --color-brand: #2d3fe0;
+  --color-brand-dark: #1f2db0;
+  --color-brand-soft: #e4e7ff;
+  --color-alert: #b3201a;
+  --color-alert-soft: #ffe9e5;
 }
 
 :root {
@@ -23,6 +24,7 @@
 body {
   background: #fff;
   color: var(--color-ink);
+  overflow-x: clip;
 }
 
 :focus-visible {
@@ -31,31 +33,139 @@ body {
 }
 
 @layer components {
+  .sign {
+    font-family: var(--font-sign);
+    font-weight: 400;
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
   .btn-main,
   .btn-plain {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-5 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-6 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-main {
-    @apply bg-brand text-white hover:bg-brand-dark;
+    @apply bg-ink text-white hover:bg-brand;
   }
   .btn-plain {
-    @apply border border-line bg-white hover:border-ink;
+    @apply bg-desk hover:bg-brand-soft;
+  }
+  .chip {
+    @apply min-h-11 cursor-pointer rounded-full bg-desk px-4 text-[15px] font-medium hover:bg-brand-soft aria-pressed:bg-ink aria-pressed:text-white;
   }
   .field {
-    @apply block min-h-11 w-full rounded-lg border border-[#a9b8b1] bg-white px-3 py-2 text-base;
+    @apply block min-h-11 w-full rounded-lg border border-[#8f8ba3] bg-white px-3 py-2 text-base;
+  }
+  .legend {
+    @apply mb-4 text-xl font-bold;
   }
   /* File names can use any script, and the site font covers only Latin. */
   .filename {
     font-family: system-ui, sans-serif;
   }
   .checkerboard {
-    background: repeating-conic-gradient(#dfe5e2 0 25%, #fff 0 50%) 0 0 / 20px 20px;
+    background: repeating-conic-gradient(#e2e0ea 0 25%, #fff 0 50%) 0 0 / 20px 20px;
+  }
+  .picture-well {
+    @apply flex min-h-40 min-w-44 cursor-pointer flex-col items-center justify-center gap-3 rounded-lg p-4 hover:bg-brand-soft;
+  }
+  .peer:focus-visible ~ div .picture-well {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  /* A sheet of paper with its top right corner folded over. */
+  .sheet {
+    --fold: 34px;
+    position: relative;
+    background: linear-gradient(225deg, transparent calc(var(--fold) * 0.7071), #fff 0);
+    border-radius: 6px 0 6px 6px;
+  }
+  .sheet::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--fold);
+    height: var(--fold);
+    background: linear-gradient(to top right, #cfcbdd 50%, transparent 0);
+    border-bottom-left-radius: 6px;
+  }
+
+  /* Folders in a drawer: each one covers the bottom of the folder behind it. */
+  .folder {
+    position: relative;
+    display: block;
+    margin-top: -34px;
+    color: var(--color-ink);
+  }
+  .folder-tab {
+    position: relative;
+    width: 200px;
+    height: 34px;
+    margin-left: var(--at);
+    background: var(--tool);
+    clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 100%, 0 100%);
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .folder-body {
+    position: relative;
+    margin-top: -1px;
+    min-height: 210px;
+    background: var(--tool);
+    overflow: hidden;
+  }
+  .folder-papers {
+    position: absolute;
+    right: 4%;
+    top: 44px;
+    display: flex;
+    gap: 16px;
+  }
+  .folder:hover h3,
+  .folder:focus-visible h3 {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 6px;
+  }
+  .folder:focus-visible {
+    outline-offset: -6px;
+  }
+}
+
+@media (max-width: 640px) {
+  .folder-tab {
+    margin-left: calc(var(--at) * 0.6);
+    width: 160px;
+  }
+  .folder-papers {
+    top: auto;
+    bottom: -8px;
+    right: 16px;
+    gap: 8px;
+  }
+  .folder-body {
+    min-height: 236px;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .working-bar {
     animation: slide 1.4s ease-in-out infinite;
+  }
+  .folder-papers > * {
+    transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+  .folder:hover .folder-papers > *,
+  .folder:focus-visible .folder-papers > * {
+    transform: translateY(-14px) rotate(-3deg);
+  }
+  .folder:hover .folder-papers > :last-child,
+  .folder:focus-visible .folder-papers > :last-child {
+    transform: translateY(-22px) rotate(4deg);
   }
 }
 

@@ -7,7 +7,7 @@ export function MarkdownInput({ draft, onDraft, onConvert }: {
 }) {
   return (
     <form
-      className="mb-4 rounded-2xl border border-line bg-white p-4 sm:p-6"
+      className="mb-4 sheet p-4 sm:p-6"
       onSubmit={(e) => {
         e.preventDefault();
         const title = draft.match(/^#\s+(.+)$/m)?.[1].replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 60);

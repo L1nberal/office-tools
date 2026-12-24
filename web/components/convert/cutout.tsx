@@ -50,7 +50,7 @@ export function Cutout({ source, result, name, again }: { source: File; result: 
   );
 
   return (
-    <div className="rounded-2xl border border-line bg-white p-4 sm:p-6">
+    <div className="sheet p-5 pt-10 sm:p-8 sm:pt-10">
       <div className="grid gap-4 sm:grid-cols-2" role="status">
         {(["Original", "Background removed"] as const).map((label, i) => (
           <figure key={label} className="min-w-0">

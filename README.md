@@ -85,6 +85,12 @@ You need a domain and a server with Docker, about 2 CPUs and 4 GB of memory.
 Caddy gets and renews the HTTPS certificate. If you put a CDN such as Cloudflare in front, change `clientKey` in
 `web/lib/rate-limit.ts` to read the CDN's visitor address header. Otherwise all visitors share one limit.
 
+## Try it on your phone
+
+Start it with `WEB_BIND=0.0.0.0 docker compose up -d`, then open `http://<your computer's IP address>:4005` on the
+computer and on a phone on the same Wi-Fi. Text codes you make at that address open on the phone. Everyone on the
+network can reach the site while it runs this way, so run `docker compose up -d` afterwards to close it again.
+
 ## Set up Google
 
 The names below are for your own server's `.env`. On Vercel, add `NEXT_PUBLIC_` in front.

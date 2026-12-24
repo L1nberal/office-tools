@@ -7,14 +7,14 @@ export type QrInput = {
   /** Empty border as a share of the width. */
   margin: number;
   correction: "L" | "M" | "Q" | "H";
-  logo?: string | null;
+  picture?: { url: string; size: number } | null;
 };
 
 /** Dots sit on whole pixels at this size. Other sizes show hairlines between them unless they're multiples of it. */
 export const SIZE = 1000;
 
-/** Draws the code as SVG. Throws when the content doesn't fit in a QR code. */
-export async function renderSvg({ data, style: s, margin, correction, logo }: QrInput): Promise<Blob> {
+/** Draws the code as SVG and counts its dots per side. Throws when the content doesn't fit in a QR code. */
+export async function renderSvg({ data, style: s, margin, correction, picture }: QrInput) {
   const { default: QRCodeStyling } = await import("qr-code-styling");
   const paint = s.color2
     ? {
@@ -35,15 +35,16 @@ export async function renderSvg({ data, style: s, margin, correction, logo }: Qr
     height: SIZE,
     margin: Math.round(SIZE * margin),
     data: toUtf8Binary(data),
-    image: logo ?? undefined,
+    image: picture?.url,
     qrOptions: { errorCorrectionLevel: correction },
-    imageOptions: { hideBackgroundDots: true, imageSize: 0.35, margin: 12 },
+    imageOptions: { hideBackgroundDots: true, imageSize: picture?.size ?? 0, margin: 12 },
     dotsOptions: { type: s.dots, ...paint },
     cornersSquareOptions: { type: s.corners, color: s.cornerColor },
     cornersDotOptions: { type: s.centers, color: s.cornerColor },
     backgroundOptions: { color: s.background },
   });
-  return (await code.getRawData("svg")) as Blob;
+  const svg = (await code.getRawData("svg")) as Blob;
+  return { svg, dots: code._qr?.getModuleCount() ?? 0 };
 }
 
 async function draw(svg: Blob, size: number) {
