@@ -1,0 +1,71 @@
+import logging
+import time
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, Response
+
+from . import config
+from .engines import ENGINES
+from .errors import ConvertError
+from .jobs import Slots, clear_leftovers, job_folder
+
+log = logging.getLogger("uvicorn.error")
+slots = Slots(config.CONCURRENCY, config.MAX_QUEUE, config.QUEUE_WAIT)
+# Photos take a lot of memory and every core, so they run one at a time and never hold up documents.
+image_slots = Slots(1, 3, config.QUEUE_WAIT)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    clear_leftovers()
+    yield
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.exception_handler(ConvertError)
+async def convert_error(_: Request, error: ConvertError):
+    return JSONResponse({"code": error.code, "message": error.message}, error.status)
+
+
+async def read_body(request: Request) -> bytes:
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > config.MAX_BYTES:
+            limit = config.MAX_BYTES // (1024 * 1024)
+            raise ConvertError("too_large", f"Files can be up to {limit} MB.", 413)
+    if not body:
+        raise ConvertError("unsupported_type", "This file is empty.", 415)
+    return bytes(body)
+
+
+@app.get("/health")
+async def health():
+    return {"ok": True}
+
+
+@app.post("/convert/{tool}")
+async def convert(tool: str, request: Request):
+    engine = ENGINES.get(tool)
+    if engine is None:
+        raise ConvertError("not_found", "There's no such tool.", 404)
+    data = await read_body(request)
+    async with (image_slots if tool == "remove-background" else slots).take():
+        started = time.monotonic()
+        outcome = "ok"
+        try:
+            with job_folder() as job:
+                result, content_type = await engine(data, job)
+            return Response(result, media_type=content_type)
+        except ConvertError as error:
+            outcome = error.code
+            raise
+        except Exception as error:
+            # The type only: messages can quote the document.
+            outcome = f"crash:{type(error).__name__}"
+            raise ConvertError("failed", "Something went wrong converting this file.", 500) from None
+        finally:
+            log.info("%s %s bytes=%d seconds=%.1f", tool, outcome, len(data), time.monotonic() - started)

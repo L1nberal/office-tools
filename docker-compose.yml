@@ -1,0 +1,59 @@
+services:
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_SITE_NAME: ${SITE_NAME:-}
+        NEXT_PUBLIC_SITE_URL: ${SITE_URL:-}
+        NEXT_PUBLIC_CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+        NEXT_PUBLIC_GA_ID: ${GA_ID:-}
+        NEXT_PUBLIC_ADSENSE_CLIENT: ${ADSENSE_CLIENT:-}
+        NEXT_PUBLIC_ADSENSE_SLOT_TOOL: ${ADSENSE_SLOT_TOOL:-}
+        NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE: ${ADSENSE_SLOT_ARTICLE:-}
+        NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: ${GOOGLE_SITE_VERIFICATION:-}
+        NEXT_PUBLIC_CONVERTER_SOURCE_URL: ${CONVERTER_SOURCE_URL:-}
+    environment:
+      CONVERTER_URL: http://converter:8000
+    # Only this machine can reach it directly; visitors come through Caddy.
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
+    networks: [public, converter]
+    depends_on:
+      converter: { condition: service_healthy }
+    restart: unless-stopped
+
+  converter:
+    build:
+      context: ./converter
+      target: runtime
+    # An internal network has no route to the internet, in either direction.
+    networks: [converter]
+    read_only: true
+    tmpfs: ["/tmp:size=1g,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    mem_limit: ${CONVERTER_MEMORY:-3g}
+    pids_limit: 512
+    restart: unless-stopped
+
+  # HTTPS for the live server: docker compose --profile live up -d --build
+  caddy:
+    profiles: [live]
+    image: caddy:2-alpine
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:-localhost}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    networks: [public]
+    depends_on: [web]
+    restart: unless-stopped
+
+networks:
+  public:
+  converter:
+    internal: true
+
+volumes:
+  caddy_data:

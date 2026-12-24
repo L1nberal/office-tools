@@ -1,0 +1,19 @@
+/** Everything site-wide comes from environment variables, read when the site is built. */
+const env = (value: string | undefined) => value?.trim() || undefined;
+
+export const SITE = {
+  name: env(process.env.NEXT_PUBLIC_SITE_NAME) ?? "Office Tools",
+  url: (env(process.env.NEXT_PUBLIC_SITE_URL) ?? "http://localhost:3000").replace(/\/+$/, ""),
+  email: env(process.env.NEXT_PUBLIC_CONTACT_EMAIL),
+  gaId: env(process.env.NEXT_PUBLIC_GA_ID),
+  /** "ca-pub-…" */
+  adsClient: env(process.env.NEXT_PUBLIC_ADSENSE_CLIENT),
+  adSlots: {
+    tool: env(process.env.NEXT_PUBLIC_ADSENSE_SLOT_TOOL),
+    article: env(process.env.NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE),
+  },
+  googleVerification: env(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION),
+  converterSource: env(process.env.NEXT_PUBLIC_CONVERTER_SOURCE_URL),
+};
+
+export const MAX_FILE_MB = 20;
