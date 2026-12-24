@@ -3,7 +3,7 @@ const env = (value: string | undefined) => value?.trim() || undefined;
 
 export const SITE = {
   name: env(process.env.NEXT_PUBLIC_SITE_NAME) ?? "Office Tools",
-  url: (env(process.env.NEXT_PUBLIC_SITE_URL) ?? "http://localhost:3000").replace(/\/+$/, ""),
+  url: (env(process.env.NEXT_PUBLIC_SITE_URL) ?? "http://localhost:4005").replace(/\/+$/, ""),
   email: env(process.env.NEXT_PUBLIC_CONTACT_EMAIL),
   gaId: env(process.env.NEXT_PUBLIC_GA_ID),
   /** "ca-pub-…" */

@@ -13,7 +13,7 @@ There is no database. Uploaded files are deleted as soon as a conversion ends.
 docker compose up --build
 ```
 
-Open http://localhost:3000. If that port is taken, put `WEB_PORT=3005` in `.env`.
+Open http://localhost:4005. If that port is taken, put `WEB_PORT=4006` in `.env`.
 
 To work on the site with live reload:
 
