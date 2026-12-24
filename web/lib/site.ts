@@ -19,4 +19,7 @@ export const SITE = {
 /** Photos are shrunk in the browser before upload, so their limit is only about browser memory. */
 export const MAX_PHOTO_MB = 50;
 
+/** Files above this go through storage. 0 sends everything straight to the converter. */
+export const STORAGE_ABOVE_MB = Number(process.env.NEXT_PUBLIC_STORAGE_ABOVE_MB) || 0;
+
 export const MAX_FILE_MB = Number(process.env.NEXT_PUBLIC_MAX_FILE_MB) || 20;

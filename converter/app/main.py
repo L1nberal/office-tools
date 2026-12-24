@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -9,6 +10,7 @@ from . import config
 from .engines import ENGINES
 from .errors import ConvertError
 from .jobs import Slots, clear_leftovers, job_folder
+from .source import fetch, too_large
 
 log = logging.getLogger("uvicorn.error")
 slots = Slots(config.CONCURRENCY, config.MAX_QUEUE, config.QUEUE_WAIT)
@@ -31,12 +33,12 @@ async def convert_error(_: Request, error: ConvertError):
 
 
 async def read_body(request: Request) -> bytes:
-    body = bytearray()
+    url = request.headers.get("x-source-url")
+    body = bytearray(await asyncio.to_thread(fetch, url) if url else b"")
     async for chunk in request.stream():
         body += chunk
         if len(body) > config.MAX_BYTES:
-            limit = config.MAX_BYTES // (1024 * 1024)
-            raise ConvertError("too_large", f"Files can be up to {limit} MB.", 413)
+            raise too_large()
     if not body:
         raise ConvertError("unsupported_type", "This file is empty.", 415)
     return bytes(body)

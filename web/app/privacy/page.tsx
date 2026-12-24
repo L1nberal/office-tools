@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ProsePage } from "@/components/prose-page";
 import { pageMetadata } from "@/lib/seo";
-import { SITE } from "@/lib/site";
+import { SITE, STORAGE_ABOVE_MB } from "@/lib/site";
 
 export const metadata = pageMetadata("/privacy", "Privacy", `What ${SITE.name} does with your files, and how analytics, ads and cookies work on this site.`, "/opengraph-image");
 
@@ -15,6 +15,13 @@ export default function Page() {
         connection. It&apos;s processed in a temporary folder that is deleted as soon as the job ends, whether it worked or
         not. For photos, your browser sends only a smaller copy. We don&apos;t read your files, keep copies, share them, or use them to train anything.
       </p>
+      {STORAGE_ABOVE_MB > 0 && (
+        <p>
+          Documents over {STORAGE_ABOVE_MB} MB wait in private storage while they&apos;re converted, and are deleted
+          straight afterwards. If you leave before the conversion starts, the file is deleted automatically about a day
+          later. Nobody else can open it.
+        </p>
+      )}
       <p>
         We log which tool ran, how large the file was, how long it took and whether it worked. We don&apos;t log file names
         or contents.

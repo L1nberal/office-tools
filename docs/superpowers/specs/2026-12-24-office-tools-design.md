@@ -126,7 +126,8 @@ This is an engineering reading, not legal advice.
 ## Hosting
 
 Updated 2026-12-24: the owner chose Vercel (Pro). The site and the converter container deploy as one project through
-`vercel.json`. Documents are limited to 4 MB there; photos are shrunk in the browser before upload. The original
+`vercel.json`. Documents above 4 MB pass through a private Vercel Blob store, which
+keeps the 20 MB limit, and are deleted after converting; photos are shrunk in the browser before upload. The original
 self-hosted setup below still works.
 
 Any VPS that runs Docker, from about 2 vCPU and 4 GB RAM. Static-only hosts such

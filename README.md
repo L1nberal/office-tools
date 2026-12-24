@@ -55,15 +55,21 @@ would contradict this site's privacy page.
    | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | the Search Console token |
 
    The `NEXT_PUBLIC_` values are built into the pages, so redeploy after changing one.
-3. Deploy, then add your domain under Settings, Domains.
-4. Under Settings, Functions, choose Performance (4 GB, 2 CPUs) if background removal is too slow. It costs more.
-5. Under Firewall, add a rate limit rule for paths starting with `/api/convert/`, for example 20 requests per
+3. Under Storage, create a Blob store with **Private** access and connect it to this project for Production and Preview.
+   The site notices the store when it's built and raises the document limit from 4 MB to 20 MB. If you connect it
+   after deploying, redeploy. You don't need the option that adds a read-write token.
+4. Deploy, then add your domain under Settings, Domains.
+5. Under Settings, Functions, choose Performance (4 GB, 2 CPUs) if background removal is too slow. It costs more.
+6. Under Firewall, add a rate limit rule for paths starting with `/api/`, for example 20 requests per
    10 minutes per IP address or the closest your plan allows. The built-in limit counts separately on each server
    Vercel starts, so it's only a backstop there.
-6. Set a spending limit under Billing.
+7. Set a spending limit under Billing.
 
-**File size:** Vercel containers accept at most 4.5 MB per request, so documents are limited to 4 MB there. Photos can
-be up to 50 MB, because the browser sends only a small copy. On your own server the document limit is 20 MB.
+**How large files work:** Vercel refuses requests above 4.5 MB. Documents above 4 MB therefore go straight from the
+browser to the private store, through a link that accepts one file and expires after 10 minutes. The converter reads
+the file, and the site deletes it when the conversion ends. If the visitor leaves before that, the store deletes it
+after a day. Smaller documents are never stored, and photos are shrunk in the browser first. The code is in
+`web/lib/storage.ts`. Servers without a Blob store don't use any of this.
 
 To try the Vercel setup on your computer: `PORT=8000 npx vercel dev --local`
 

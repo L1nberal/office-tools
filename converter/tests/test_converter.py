@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
-from app import config, engines, jobs
+from app import config, engines, jobs, source
 from app.errors import ConvertError
 from app.main import app
 
@@ -314,3 +314,20 @@ def test_web_links_survive_in_pdfs(client):
     made = post(client, "markdown-to-word", b"[site](https://example.com/page)").content
     with pymupdf.open(stream=post(client, "word-to-pdf", made).content) as d:
         assert [link["uri"] for link in d[0].get_links()] == ["https://example.com/page"]
+
+
+def test_reads_files_from_storage(client, web_server, monkeypatch):
+    base, hits = web_server
+    convert = lambda url: client.post("/convert/remove-background", headers={"X-Source-Url": url})
+    assert error(convert(f"{base}/a.png")) == (400, "bad_upload")
+    for url in ("https://evil.com/.blob.vercel-storage.com", "http://x.blob.vercel-storage.com/a", "file:///etc/passwd"):
+        assert error(convert(url)) == (400, "bad_upload")
+    assert hits == []
+    monkeypatch.setattr(source, "HOST_SUFFIX", socket.gethostname())
+    monkeypatch.setattr(source, "SCHEME", "http")
+    monkeypatch.setitem(engines.ENGINES, "remove-background", engines.word_to_pdf)
+    # The stand-in serves a PNG, so reaching the Word check proves that the download worked.
+    assert error(convert(f"{base}/a.png")) == (415, "unsupported_type")
+    assert hits == ["/a.png"]
+    monkeypatch.setattr(config, "MAX_BYTES", 10)
+    assert error(convert(f"{base}/a.png")) == (413, "too_large")
