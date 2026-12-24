@@ -1,7 +1,15 @@
 import type { NextConfig } from "next";
 
+const onVercel = Boolean(process.env.VERCEL);
+const vercelUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+
 const nextConfig: NextConfig = {
-  output: "standalone",
+  env: {
+    // Vercel refuses request bodies above 4.5 MB before they reach the converter.
+    NEXT_PUBLIC_MAX_FILE_MB: process.env.NEXT_PUBLIC_MAX_FILE_MB || (onVercel ? "4" : "20"),
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL || (vercelUrl ? `https://${vercelUrl}` : ""),
+  },
+  output: onVercel ? undefined : "standalone",
   poweredByHeader: false,
   turbopack: {
     rules: {

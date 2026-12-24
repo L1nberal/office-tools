@@ -1,5 +1,8 @@
 import asyncio
+import http.server
 import io
+import socket
+import threading
 import time
 import zipfile
 
@@ -253,3 +256,61 @@ def test_list_after_a_table_stays_out_of_tables(client):
     result = docx.Document(io.BytesIO(made.content))
     assert len(result.tables) == 1
     assert "Second step" in "\n".join(p.text for p in result.paragraphs)
+
+
+@pytest.fixture
+def web_server():
+    hits = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(self.path)
+            body = png()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        do_HEAD = do_OPTIONS = do_PROPFIND = do_GET
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://{socket.gethostname()}:{server.server_port}", hits
+    server.shutdown()
+
+
+def test_documents_cannot_make_us_fetch_addresses(client, web_server):
+    base, hits = web_server
+    source = zipfile.ZipFile(io.BytesIO(word(image=True)))
+    out = io.BytesIO()
+    field = (
+        '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> '
+        f'INCLUDEPICTURE "{base}/field.png" \\d </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+        '<w:r><w:t>x</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
+    )
+    with zipfile.ZipFile(out, "w") as target:
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "word/document.xml":
+                data = data.replace(b"r:embed=", b"r:link=").replace(b"<w:body>", b"<w:body>" + field.encode())
+            if name == "word/_rels/document.xml.rels":
+                data = data.replace(b'Target="media/image1.png"', f'Target="{base}/linked.png" TargetMode="External"'.encode())
+            target.writestr(name, data)
+    r = post(client, "word-to-pdf", out.getvalue())
+    assert hits == []
+    assert r.status_code == 200
+    with pymupdf.open(stream=r.content) as d:
+        assert "Quarterly report" in d[0].get_text()
+    post(client, "word-to-markdown", out.getvalue())
+    post(client, "markdown-to-word", f"![a]({base}/md.png) <img src='{base}/html.png'>".encode())
+    assert hits == []
+
+
+def test_web_links_survive_in_pdfs(client):
+    made = post(client, "markdown-to-word", b"[site](https://example.com/page)").content
+    with pymupdf.open(stream=post(client, "word-to-pdf", made).content) as d:
+        assert [link["uri"] for link in d[0].get_links()] == ["https://example.com/page"]

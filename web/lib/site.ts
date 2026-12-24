@@ -16,4 +16,7 @@ export const SITE = {
   converterSource: env(process.env.NEXT_PUBLIC_CONVERTER_SOURCE_URL),
 };
 
-export const MAX_FILE_MB = 20;
+/** Photos are shrunk in the browser before upload, so their limit is only about browser memory. */
+export const MAX_PHOTO_MB = 50;
+
+export const MAX_FILE_MB = Number(process.env.NEXT_PUBLIC_MAX_FILE_MB) || 20;

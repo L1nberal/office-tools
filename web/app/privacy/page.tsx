@@ -13,7 +13,7 @@ export default function Page() {
       <p>
         When you convert a document or remove a background, your file is sent to our server over an encrypted
         connection. It&apos;s processed in a temporary folder that is deleted as soon as the job ends, whether it worked or
-        not. We don&apos;t read your files, keep copies, share them, or use them to train anything.
+        not. For photos, your browser sends only a smaller copy. We don&apos;t read your files, keep copies, share them, or use them to train anything.
       </p>
       <p>
         We log which tool ran, how large the file was, how long it took and whether it worked. We don&apos;t log file names
@@ -24,6 +24,10 @@ export default function Page() {
       <p>
         To stop one visitor from overloading the service, we count recent conversions by IP address. The count is held in
         memory, not saved to disk, and is used only for this.
+      </p>
+      <p>
+        Our hosting provider runs the servers for us. It processes your requests on our behalf and keeps its own
+        short-term logs, which include IP addresses, for security and troubleshooting.
       </p>
       {SITE.gaId && (
         <>

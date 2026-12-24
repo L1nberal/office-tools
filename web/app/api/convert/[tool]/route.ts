@@ -3,6 +3,9 @@ import { checkRateLimit, clientKey } from "@/lib/rate-limit";
 import { MAX_FILE_MB } from "@/lib/site";
 import { CONVERTERS } from "@/lib/tools";
 
+/** Seconds. Vercel stops the function after this. */
+export const maxDuration = 180;
+
 const MAX_BYTES = MAX_FILE_MB * 1024 * 1024;
 /** Longer than the converter's own queue wait plus job timeout, so its message wins. */
 const TIMEOUT_MS = 150_000;
@@ -50,17 +53,15 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/convert
   try {
     const body = await readCapped(request);
     if (!body) return tooLarge();
-    const upstream = await fetch(`${process.env.CONVERTER_URL ?? "http://127.0.0.1:8011"}/convert/${tool}`, {
+    const upstream = await fetch(new URL(`/convert/${tool}`, process.env.CONVERTER_URL ?? "http://127.0.0.1:8011"), {
       method: "POST",
       body,
       cache: "no-store",
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(TIMEOUT_MS)]),
     });
     const headers = new Headers({ "Cache-Control": "no-store" });
-    for (const name of ["content-type", "content-length"]) {
-      const value = upstream.headers.get(name);
-      if (value) headers.set(name, value);
-    }
+    const type = upstream.headers.get("content-type");
+    if (type) headers.set("content-type", type);
     return new Response(upstream.body, { status: upstream.status, headers });
   } catch {
     return fail(503, "unavailable", "The converter isn't responding. Try again in a minute.");

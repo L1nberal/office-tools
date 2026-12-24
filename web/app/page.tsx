@@ -53,7 +53,7 @@ export default function Home() {
           <h2 className="text-2xl font-bold tracking-tight">What happens to your files</h2>
           <p className="mt-4">
             Conversions run on our server. Your file travels over an encrypted connection, is processed, and is deleted
-            as soon as the conversion ends. QR codes are made entirely in your browser. The{" "}
+            as soon as the conversion ends. For photos, only a smaller copy is sent. QR codes are made entirely in your browser. The{" "}
             <Link href="/privacy" className="font-semibold text-brand underline">privacy page</Link> has the details.
           </p>
         </section>

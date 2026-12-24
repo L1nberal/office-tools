@@ -1,3 +1,5 @@
+import { MAX_FILE_MB } from "./site";
+
 /** Every tool's page copy and metadata. Update CONTENT_UPDATED when the copy changes. */
 export const CONTENT_UPDATED = "2026-12-24";
 
@@ -37,7 +39,7 @@ const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingm
 const DELETED =
   "The file is sent to our server over an encrypted connection, converted, and deleted as soon as the conversion ends. We don't keep a copy, and we don't log file names or contents.";
 const LIMITS =
-  "Files can be up to 20 MB, and you can run 20 conversions every 10 minutes. There's no account and no watermark.";
+  `Files can be up to ${MAX_FILE_MB} MB, and you can run 20 conversions every 10 minutes. There's no account and no watermark.`;
 
 export const TOOLS: Tool[] = [
   {
@@ -276,8 +278,8 @@ export const TOOLS: Tool[] = [
       { q: "Does it lower the quality of my photo?", a: "No. Your image keeps its size up to 25 megapixels. Larger photos are scaled down to that." },
       { q: "Can I use iPhone HEIC photos?", a: "Not directly. Export the photo as a JPG first. On an iPhone, Settings, Camera, Formats, Most Compatible makes new photos JPG." },
       { q: "Can I remove the background from a logo?", a: "You can try, but the tool is made for photos and may drop thin lines or separate letters. For a logo, the original vector file gives a better result." },
-      { q: "Is there a size limit?", a: LIMITS },
-      { q: "What happens to my photo?", a: DELETED },
+      { q: "Is there a size limit?", a: "Photos can be up to 50 MB, and you can run 20 conversions every 10 minutes. There's no account and no watermark." },
+      { q: "What happens to my photo?", a: "Your browser sends a smaller copy to our server over an encrypted connection. The server finds the subject and deletes the copy as soon as it's done. That copy is at most 1600 pixels on its longest side." },
     ],
     related: ["qr-code-generator", "word-to-pdf", "pdf-to-word"],
   },

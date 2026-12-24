@@ -12,6 +12,10 @@ from . import config
 from .errors import ConvertError
 
 
+# Documents can point at web addresses. Converters never need the network, so send them to a dead end.
+NO_NETWORK = {name: "http://127.0.0.1:9" for name in ("http_proxy", "https_proxy", "ftp_proxy", "all_proxy")}
+
+
 class Slots:
     """Runs a few jobs at once, lets a few wait, and turns the rest away."""
 
@@ -59,7 +63,7 @@ async def run(*command: str, cwd: Path, env: dict[str, str] | None = None) -> in
     process = await asyncio.create_subprocess_exec(
         *command,
         cwd=cwd,
-        env={**os.environ, "HOME": str(cwd), "TMPDIR": str(cwd), **(env or {})},
+        env={**os.environ, **NO_NETWORK, "HOME": str(cwd), "TMPDIR": str(cwd), **(env or {})},
         stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.DEVNULL,
         stderr=asyncio.subprocess.DEVNULL,

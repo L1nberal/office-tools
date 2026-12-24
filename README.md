@@ -30,7 +30,44 @@ converter/run-tests.sh
 cd web && pnpm test && pnpm typecheck
 ```
 
-## Go live
+## Deploy on Vercel
+
+`vercel.json` deploys both parts as one project: `web/` as the public Next.js site and `converter/` as a private
+container that only the site can reach. Vercel's services and container features are in beta.
+
+You need the Pro plan. Vercel's terms limit the free Hobby plan to personal, non-commercial use, and ads earn money.
+Hobby and trial accounts also let Vercel use content for AI training unless you opt out in the team settings, which
+would contradict this site's privacy page.
+
+1. Push this repository to GitHub and import it in Vercel. Keep the root directory as the repository root.
+2. Add these environment variables before the first deployment:
+
+   | Name | Value |
+   |---|---|
+   | `PORT` | `8000`, the port the converter listens on |
+   | `NEXT_PUBLIC_SITE_URL` | `https://your-domain`, no trailing slash |
+   | `NEXT_PUBLIC_SITE_NAME` | the site's name |
+   | `NEXT_PUBLIC_CONTACT_EMAIL` | your public contact address |
+   | `NEXT_PUBLIC_CONVERTER_SOURCE_URL` | the public repository with `converter/`, needed for the AGPL |
+   | `NEXT_PUBLIC_GA_ID` | `G-…` |
+   | `NEXT_PUBLIC_ADSENSE_CLIENT` | `ca-pub-…` |
+   | `NEXT_PUBLIC_ADSENSE_SLOT_TOOL`, `NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE` | ad unit numbers |
+   | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | the Search Console token |
+
+   The `NEXT_PUBLIC_` values are built into the pages, so redeploy after changing one.
+3. Deploy, then add your domain under Settings, Domains.
+4. Under Settings, Functions, choose Performance (4 GB, 2 CPUs) if background removal is too slow. It costs more.
+5. Under Firewall, add a rate limit rule for paths starting with `/api/convert/`, for example 20 requests per
+   10 minutes per IP address or the closest your plan allows. The built-in limit counts separately on each server
+   Vercel starts, so it's only a backstop there.
+6. Set a spending limit under Billing.
+
+**File size:** Vercel containers accept at most 4.5 MB per request, so documents are limited to 4 MB there. Photos can
+be up to 50 MB, because the browser sends only a small copy. On your own server the document limit is 20 MB.
+
+To try the Vercel setup on your computer: `PORT=8000 npx vercel dev --local`
+
+## Or run it on your own server
 
 You need a domain and a server with Docker, about 2 CPUs and 4 GB of memory.
 
@@ -43,6 +80,8 @@ Caddy gets and renews the HTTPS certificate. If you put a CDN such as Cloudflare
 `web/lib/rate-limit.ts` to read the CDN's visitor address header. Otherwise all visitors share one limit.
 
 ## Set up Google
+
+The names below are for your own server's `.env`. On Vercel, add `NEXT_PUBLIC_` in front.
 
 1. **Search Console**: add the domain, put the HTML tag's `content` value in `GOOGLE_SITE_VERIFICATION`, rebuild,
    verify, then submit `https://your-domain/sitemap.xml`.
@@ -57,5 +96,5 @@ Caddy gets and renews the HTTPS certificate. If you put a CDN such as Cloudflare
 ## Limits
 
 Set these as `environment` values on the `converter` service: `MAX_PDF_PAGES` (100), `MAX_IMAGE_MEGAPIXELS` (25),
-`JOB_TIMEOUT_SECONDS` (90), `CONCURRENCY` (2), `MAX_QUEUE` (8). The 20 MB file limit is in `web/lib/site.ts`,
-`Caddyfile` and the converter's `MAX_FILE_MB`. The visitor limit is in `web/lib/rate-limit.ts`.
+`JOB_TIMEOUT_SECONDS` (90), `CONCURRENCY` (2), `MAX_QUEUE` (8). The 20 MB file limit is
+`NEXT_PUBLIC_MAX_FILE_MB` when the site is built, plus `Caddyfile` and the converter's `MAX_FILE_MB`. The visitor limit is in `web/lib/rate-limit.ts`.

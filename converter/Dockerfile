@@ -8,12 +8,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # The official pandoc build carries its data files inside, which --sandbox needs.
 ARG TARGETARCH
-RUN case "$TARGETARCH" in \
+RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && case "$arch" in \
       amd64) sum=8cb01c687bb34322bbd52e8f159ef91132cba729030f047ffcb4a9cc8b2f35e4 ;; \
       arm64) sum=78dd618967876d37e7afea776b0bf074a866751b28be55c44216c3fbae6f1794 ;; \
-      *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
+      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
     esac \
-    && curl -fL --retry 3 -o /tmp/pandoc.deb "https://github.com/jgm/pandoc/releases/download/3.15/pandoc-3.15-1-$TARGETARCH.deb" \
+    && curl -fL --retry 3 -o /tmp/pandoc.deb "https://github.com/jgm/pandoc/releases/download/3.15/pandoc-3.15-1-$arch.deb" \
     && echo "$sum  /tmp/pandoc.deb" | sha256sum -c - \
     && dpkg -i /tmp/pandoc.deb && rm /tmp/pandoc.deb
 
@@ -26,7 +26,7 @@ WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 ORT_DISABLE_TELEMETRY=1
 COPY fonts-local.conf /etc/fonts/local.conf
 COPY fonts-no-caladea.conf LICENSE ./
 COPY app app
@@ -41,5 +41,5 @@ RUN useradd --system --uid 10001 converter
 USER converter
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
-  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+  CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('PORT', '8000') + '/health', timeout=4)"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-access-log"]
