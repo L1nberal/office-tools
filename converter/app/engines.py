@@ -2,11 +2,12 @@
 
 import asyncio
 import io
+import logging
 import sys
 import zipfile
 from pathlib import Path
 
-from . import config, pdf_worker
+from . import config, docx_repair, pdf_worker
 from .background import remove_background
 from .errors import ConvertError
 from .jobs import run
@@ -56,7 +57,12 @@ async def pdf_to_word(data: bytes, job: Path):
 
 
 async def word_to_pdf(data: bytes, job: Path):
-    (job / "input.docx").write_bytes(check_docx(data))
+    data = check_docx(data)
+    try:
+        data = await asyncio.to_thread(docx_repair.repair, data)
+    except Exception:
+        logging.getLogger("uvicorn.error").warning("word-to-pdf: converting without repairs", exc_info=True)
+    (job / "input.docx").write_bytes(data)
     await run(
         "soffice", f"-env:UserInstallation=file://{job}/profile", "--headless", "--norestore",
         "--convert-to", "pdf:writer_pdf_Export", "--outdir", str(job), "input.docx",

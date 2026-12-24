@@ -27,6 +27,8 @@ from pdf2docx.text.TextBlock import TextBlock
 from pdf2docx.text.TextSpan import TextSpan
 from pdf2docx.common.share import TextAlignment
 
+from .docx_repair import fix_grids, fix_links, fix_pictures
+
 BULLETS = {
     "\uf0b7": "•", "\uf0a7": "▪", "\uf06e": "■", "\uf0d8": "➢", "\uf076": "❖", "\uf0fc": "✓", "\uf0a8": "□",
     "\uf06f": "□", "\uf0e0": "→", "\uf0fe": "☑", "\uf02d": "–", "\uf0be": "–",
@@ -463,18 +465,6 @@ def _shrink_section_marks(document):
         properties.sectPr.addprevious(parse_xml(f'<w:rPr {nsdecls("w")}><w:sz w:val="2"/></w:rPr>'))
 
 
-def _set_grid(document):
-    """Writes each table's real column widths. Otherwise some programs spread the columns evenly."""
-    for table in document.element.body.iter(qn("w:tbl")):
-        grid = table.tblGrid.findall(qn("w:gridCol"))
-        for row in table.tr_lst:
-            column = 0
-            for cell in row.tc_lst:
-                if cell.grid_span == 1 and cell.width and column < len(grid):
-                    grid[column].w = cell.width
-                column += cell.grid_span
-
-
 def _free_page_ends(document):
     """Every page ends with its own break, so the bottom margin only makes full pages spill over."""
     for section in document.sections:
@@ -537,7 +527,9 @@ def convert(source: str, target: str):
             _stack_behind_text([e for e in body if e not in before])
         _tidy_text(document)
         _shrink_section_marks(document)
-        _set_grid(document)
+        fix_links(document.element.body)
+        fix_pictures(document.element.body)
+        fix_grids(document.element.body, fixed_only=False)
         _free_page_ends(document)
         document.save(target)
     finally:

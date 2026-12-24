@@ -2,7 +2,7 @@
 FROM python:3.12-slim-trixie AS fonts
 RUN apt-get update && apt-get install -y --no-install-recommends \
       fonts-crosextra-carlito fonts-liberation fonts-noto-core fonts-dejavu-core fonts-dejavu-extra \
-      fonts-ebgaramond-extra fonts-texgyre fonts-open-sans fonts-comic-neue fonts-lato fonts-roboto-slab \
+      fonts-ebgaramond-extra fonts-texgyre fonts-open-sans fonts-comic-neue fonts-lato fonts-roboto-slab fonts-adobe-sourcesans3 \
     && pip install --no-cache-dir fonttools==4.69.1
 COPY fonts/measure.py fonts/build.py fonts/widths.json /fonts/
 RUN python /fonts/build.py /fonts/widths.json /out
@@ -13,6 +13,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libreoffice-writer-nogui libreoffice-math-nogui curl \
       fonts-crosextra-carlito fonts-liberation \
       fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji \
+      fonts-adobe-sourcesans3 fonts-open-sans fonts-roboto-unhinted fonts-roboto-slab fonts-lato fonts-montserrat \
+      fonts-inter fonts-manrope fonts-quicksand fonts-karla fonts-cabin fonts-dosis fonts-comfortaa fonts-bebas-neue \
+      fonts-league-spartan fonts-ebgaramond fonts-vollkorn fonts-dejavu-core fonts-dejavu-extra \
+      fonts-firacode fonts-jetbrains-mono fonts-cascadia-code fonts-inconsolata \
     && rm -rf /var/lib/apt/lists/*
 
 # The official pandoc build carries its data files inside, which --sandbox needs.

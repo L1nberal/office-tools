@@ -131,9 +131,27 @@ def build(family, style, path, measured, out):
     made.save(out / f"{name}-{STYLES[style]}.ttf".replace(" ", ""))
 
 
+def rename_source_sans(out):
+    """Source Sans 3 is the newer Source Sans Pro. The letters match, but its lines are taller."""
+    for style, file in zip(STYLES, ("Regular", "Bold", "It", "BoldIt")):
+        font = TTFont(ROOT / f"opentype/sourcesans3/SourceSans3-{file}.otf")
+        lines, os2 = font["hhea"], font["OS/2"]
+        lines.ascent, lines.descent, lines.lineGap = 984, -273, 0
+        os2.sTypoAscender, os2.sTypoDescender, os2.sTypoLineGap = 750, -250, 200
+        os2.usWinAscent, os2.usWinDescent = 984, 273
+        family = "Metric Source Sans Pro"
+        names = {1: family, 2: style, 3: f"{family} {style}", 4: f"{family} {style}", 6: f"{family}-{style}".replace(" ", "")}
+        font["name"].names = []
+        for number, text in names.items():
+            font["name"].setName(text, number, 3, 1, 0x409)
+        font["CFF "].cff.fontNames = [names[6]]
+        font.save(out / f"{names[6]}.otf")
+
+
 if __name__ == "__main__":
     widths, folder = json.loads(Path(sys.argv[1]).read_text()), Path(sys.argv[2])
     folder.mkdir(parents=True, exist_ok=True)
     for family, paths in SOURCES.items():
         for style, path in enumerate(paths):
             build(family, style, path, widths[family], folder)
+    rename_source_sans(folder)

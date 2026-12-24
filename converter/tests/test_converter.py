@@ -232,7 +232,7 @@ def test_many_at_once_end_in_busy_not_a_crash(client):
 @pytest.mark.parametrize(
     "font,expected",
     [("Cambria", "MetricCambria"), ("Aptos", "MetricAptos"), ("Calibri", "Carlito"), ("Segoe UI", "MetricSegoeUI"),
-     ("Tahoma", "MetricTahoma"), ("Some Unknown Font", "LiberationSerif")],
+     ("Tahoma", "MetricTahoma"), ("Some Unknown Font", "LiberationSans")],
 )
 def test_vietnamese_in_common_word_fonts(client, font, expected):
     d = docx.Document()
@@ -482,3 +482,77 @@ def test_icons_beside_text_keep_the_page_editable(client):
     text = "\n".join(p.text for p in result.paragraphs)
     assert text.count("me@example.com") == 2 and text.count("Line 2 of the summary") == 2
     assert result.element.body.xpath(".//pic:pic")
+
+
+def test_word_quirks_survive_in_the_pdf(client):
+    """Things Word forgives and LibreOffice doesn't."""
+    from docx.enum.text import WD_LINE_SPACING
+    from docx.oxml import parse_xml
+    from docx.oxml.ns import nsdecls, qn
+    from docx.shared import Pt
+
+    d = docx.Document()
+    link = d.add_paragraph("Mail ").add_run()
+    link._r.append(parse_xml(f'<w:hyperlink {nsdecls("w")} w:anchor="x"><w:r><w:t>me@example.com</w:t></w:r></w:hyperlink>'))
+
+    bullet = d.add_paragraph()
+    bullet.paragraph_format.tab_stops.add_tab_stop(Pt(12))
+    bullet.add_run().add_picture(io.BytesIO(png()), width=Pt(4))
+    for name in ("distT", "distB", "distL", "distR"):
+        bullet._p.xpath(".//wp:inline")[0].attrib.pop(name, None)
+    bullet.add_run("\tBeside")
+
+    table = d.add_table(1, 2, style="Table Grid")
+    table.autofit = False
+    for cell, width in zip(table.rows[0].cells, (300, 100)):
+        cell.width = Pt(width)
+        cell.text = "Cell"
+    for column in table._tbl.tblGrid.findall(qn("w:gridCol")):
+        column.w = Pt(200)
+
+    d.add_paragraph()
+    tight = d.add_paragraph()
+    run = tight.add_run("H\u1eceA")
+    run.font.name, run.font.size = "Tahoma", Pt(24)
+    tight.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+    tight.paragraph_format.line_spacing = Pt(24)
+    out = io.BytesIO()
+    d.save(out)
+
+    with pymupdf.open(stream=post(client, "word-to-pdf", out.getvalue()).content) as p:
+        page = p[0]
+        at = {w[4]: w for w in page.get_text("words")}
+        left = at["Mail"][0]
+        assert "me@example.com" in at
+        assert abs(at["Beside"][0] - left - 12) < 1
+        cells = [w for w in page.get_text("words") if w[4] == "Cell"]
+        assert abs(cells[1][0] - cells[0][0] - 300) < 2
+        # The hook above the O is there: ink above the top of the H.
+        word = at["H\u1eceA"]
+        third = (word[2] - word[0]) / 3
+        rows = []
+        for x in (word[0], word[0] + third):
+            pix = page.get_pixmap(dpi=300, colorspace="gray", clip=(x, word[1] - 12, x + third * 0.9, word[3] + 4))
+            rows.append(next(y for y in range(pix.height) if min(pix.samples[y * pix.stride:(y + 1) * pix.stride]) < 100))
+        assert rows[0] - rows[1] > 20
+
+
+def test_common_fonts_are_there():
+    import subprocess
+
+    for asked, found in {
+        "Source Sans Pro": "Metric Source Sans Pro", "Roboto": "Roboto", "Open Sans": "Open Sans", "Lato": "Lato",
+        "Montserrat": "Montserrat", "Inter": "Inter", "Tahoma": "Metric Tahoma", "Calibri": "Carlito",
+    }.items():
+        assert subprocess.run(["fc-match", "-f", "%{family[0]}", asked], capture_output=True, text=True).stdout == found
+
+
+def test_unknown_fonts_become_sans_serif(client):
+    d = docx.Document()
+    for name in ("Poppins", "Playfair Display"):
+        d.add_paragraph().add_run(name).font.name = name
+    out = io.BytesIO()
+    d.save(out)
+    with pymupdf.open(stream=post(client, "word-to-pdf", out.getvalue()).content) as p:
+        used = {s["text"]: s["font"] for b in p[0].get_text("dict")["blocks"] for l in b.get("lines", []) for s in l["spans"]}
+    assert "Sans" in used["Poppins"] and "Serif" in used["Playfair Display"]
