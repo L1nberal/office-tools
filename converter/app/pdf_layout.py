@@ -15,12 +15,16 @@ from docx.shared import Pt
 from pdf2docx import Converter
 from pdf2docx.common.Collection import Collection
 from pdf2docx.common.docx import set_columns
+from pdf2docx.image.ImageBlock import ImageBlock
+from pdf2docx.layout.Blocks import Blocks
 from pdf2docx.layout.Section import Section
 from pdf2docx.page.RawPage import RawPage
 from pdf2docx.shape.Path import L
 from pdf2docx.shape.Shape import Hyperlink, Stroke
+from pdf2docx.image.ImageSpan import ImageSpan
 from pdf2docx.text.Lines import Lines
 from pdf2docx.text.TextBlock import TextBlock
+from pdf2docx.common.share import TextAlignment
 
 BULLETS = {
     "\uf0b7": "•", "\uf0a7": "▪", "\uf06e": "■", "\uf0d8": "➢", "\uf076": "❖", "\uf0fc": "✓", "\uf0a8": "□",
@@ -222,6 +226,49 @@ def _write_section(self, document):
                 properties.addnext(run)
 
 
+# --- Pictures -----------------------------------------------------------------
+
+
+def _float_images(self, gap: float):
+    """Also floats pictures that sit beside text. In the text flow they'd push it down and onto another page."""
+    _library_float_images(self, gap)
+    lines = list(self)
+    text = [line for line in lines if not any(isinstance(span, ImageSpan) for span in line.spans)]
+    staying = []
+    for line in lines:
+        beside = [
+            t for t in text
+            if line not in text and t.bbox[1] < line.bbox[3] and t.bbox[3] > line.bbox[1]
+            and line.bbox[3] - line.bbox[1] > 1.6 * (t.bbox[3] - t.bbox[1])
+        ]
+        if len(line.spans) == 1 and len({round(t.bbox[3]) for t in beside}) > 1:
+            image = ImageBlock().from_image(line.spans[0])
+            image.set_float_image_block()
+            self._floating_image_blocks.append(image)
+        else:
+            staying.append(line)
+    self.reset(staying)
+    return self
+
+
+_library_float_images = Blocks._identify_floating_images
+
+
+def _stack_behind_text(elements):
+    """Word draws floating pictures over the text unless told otherwise. Bigger ones go further back."""
+    anchors = [a for e in elements for a in e.iter(qn("wp:anchor"))]
+    size = lambda a: int(a.find(qn("wp:extent")).get("cx")) * int(a.find(qn("wp:extent")).get("cy"))
+    places = [(a.getparent().getparent(), a.getparent()) for a in anchors]
+    for run, drawing in places:
+        run.remove(drawing)
+    # Word goes by both the number and the order in the file. 251658240 is where its own numbers start.
+    for depth, anchor in enumerate(sorted(anchors, key=size, reverse=True)):
+        anchor.set("behindDoc", "1")
+        anchor.set("relativeHeight", str(251658240 + depth * 1024))
+        run, _ = places[depth]
+        run.append(anchor.getparent())
+
+
 # --- Lines and boxes ----------------------------------------------------------
 
 
@@ -292,6 +339,9 @@ _write_block = TextBlock.make_docx
 
 def _write_block_with_rule(self, p):
     _write_block(self, p)
+    if len(self.lines) > 1 and self.alignment in (TextAlignment.LEFT, TextAlignment.JUSTIFY):
+        # Word measures text a hair wider, and one extra row can push the end of a full page onto the next.
+        p.paragraph_format.right_indent = p.paragraph_format.right_indent - Pt(2)
     if hasattr(self, "rule"):
         stroke, gap = self.rule
         p.paragraph_format.right_indent = Pt(self.right_space)
@@ -351,7 +401,7 @@ def _take_back_room(page):
 
 def _rescue_shapes(page):
     """Attaches rules to paragraphs and returns every other shape that would be lost."""
-    found, seen = [], set()
+    found, white, seen = [], [], set()
     if page.sections:
         found.extend(getattr(page.sections[0], "column_rules", []))
     for section in page.sections:
@@ -362,9 +412,15 @@ def _rescue_shapes(page):
                     if key in seen:
                         continue
                     seen.add(key)
-                    if shape.color == 0xFFFFFF or _as_border(shape, layout):
+                    if shape.color == 0xFFFFFF:
+                        white.append(shape)
+                        continue
+                    if _as_border(shape, layout):
                         continue
                     found.append(shape)
+    # White only shows on top of something else.
+    under = [pymupdf.Rect(s.bbox) for s in [*found, *page.float_images]]
+    found.extend(w for w in white if any(u.get_area() > w.bbox.get_area() and u.intersects(w.bbox) for u in under))
     # Boxes first, so lines end up on top of them.
     return sorted(found, key=lambda s: isinstance(s, Stroke))
 
@@ -411,6 +467,12 @@ def _set_grid(document):
                 column += cell.grid_span
 
 
+def _free_page_ends(document):
+    """Every page ends with its own break, so the bottom margin only makes full pages spill over."""
+    for section in document.sections:
+        section.bottom_margin = section.header_distance = section.footer_distance = 0
+
+
 def _tidy_text(document):
     for run in document.element.body.iter(qn("w:r")):
         for text in run.iter(qn("w:t")):
@@ -430,6 +492,7 @@ def convert(source: str, target: str):
     TextBlock.make_docx = _write_block_with_rule
     TextBlock.parse_relative_line_spacing = _set_line_spacing
     L.__init__ = _level_line
+    Blocks._identify_floating_images = _float_images
     RawPage.parse_section = _parse_sections
     Section.make_docx = _write_section
     from docx.oxml.text.parfmt import CT_PPr
@@ -463,9 +526,11 @@ def convert(source: str, target: str):
                 for shape in shapes:
                     number += 1
                     anchor.add_run()._r.append(_drawing(shape, number))
+            _stack_behind_text([e for e in body if e not in before])
         _tidy_text(document)
         _shrink_section_marks(document)
         _set_grid(document)
+        _free_page_ends(document)
         document.save(target)
     finally:
         converter.close()

@@ -437,3 +437,26 @@ def test_word_tables_and_lists_become_plain_markdown(client):
     rows = [[c.strip() for c in line.strip("|").split("|")] for line in text.splitlines() if line.startswith("|")]
     assert rows[0] == ["c0", "c1", "c2"] and all(len(r) == 3 for r in rows)
     assert rows[2] == ["c3<br>c6", "c4<br>c5", ""] and rows[3] == ["", "c7", "c8"]
+
+
+def test_pictures_neither_hide_text_nor_add_pages(client):
+    d = pymupdf.open()
+    for _ in range(2):
+        page = d.new_page(width=960, height=540)
+        page.insert_image(page.rect, stream=png((960, 540), "navy"))
+        page.draw_rect((60, 130, 900, 500), color=None, fill=(1, 1, 1))
+        for i in range(7):
+            page.insert_text((90, 180 + i * 45), f"Point number {i}", fontsize=24)
+        page.insert_image((600, 200, 880, 420), stream=png())
+    result = to_docx(client, d)
+    body = result.element.body
+    anchors = body.xpath(".//wp:anchor")
+    assert not body.xpath(".//wp:inline")
+    assert len(anchors) >= 4 and all(a.get("behindDoc") == "1" for a in anchors)
+    heights = [int(a.get("relativeHeight")) for a in anchors[: len(anchors) // 2]]
+    assert heights == sorted(set(heights))
+    assert all(s.bottom_margin == 0 for s in result.sections)
+    out = io.BytesIO()
+    result.save(out)
+    with pymupdf.open(stream=post(client, "word-to-pdf", out.getvalue()).content) as p:
+        assert len(p) == 2 and "Point number 6" in p[1].get_text()
