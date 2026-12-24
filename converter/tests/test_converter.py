@@ -229,7 +229,11 @@ def test_many_at_once_end_in_busy_not_a_crash(client):
     assert codes.count(200) == 10 and codes.count(503) == 6
 
 
-@pytest.mark.parametrize("font,expected", [("Cambria", None), ("Aptos", "Carlito"), ("Calibri", "Carlito")])
+@pytest.mark.parametrize(
+    "font,expected",
+    [("Cambria", "MetricCambria"), ("Aptos", "MetricAptos"), ("Calibri", "Carlito"), ("Segoe UI", "MetricSegoeUI"),
+     ("Tahoma", "MetricTahoma"), ("Some Unknown Font", "LiberationSerif")],
+)
 def test_vietnamese_in_common_word_fonts(client, font, expected):
     d = docx.Document()
     d.add_paragraph().add_run(VIETNAMESE).font.name = font
@@ -239,7 +243,7 @@ def test_vietnamese_in_common_word_fonts(client, font, expected):
         assert VIETNAMESE in p[0].get_text()
         fonts = {f[3] for f in p[0].get_fonts()}
         assert len(fonts) == 1
-        assert expected is None or expected in fonts.pop()
+        assert expected in fonts.pop()
 
 
 def test_list_after_a_table_stays_out_of_tables(client):
@@ -306,7 +310,8 @@ def test_documents_cannot_make_us_fetch_addresses(client, web_server):
     with pymupdf.open(stream=r.content) as d:
         assert "Quarterly report" in d[0].get_text()
     post(client, "word-to-markdown", out.getvalue())
-    post(client, "markdown-to-word", f"![a]({base}/md.png) <img src='{base}/html.png'>".encode())
+    html = f"<img src='{base}/html.png'>\n\n<iframe src='{base}/frame.html'></iframe>\n\n<div><img src='{base}/b.png'></div>"
+    assert post(client, "markdown-to-word", f"![a]({base}/md.png) {html}".encode()).status_code == 200
     assert hits == []
 
 
@@ -331,3 +336,104 @@ def test_reads_files_from_storage(client, web_server, monkeypatch):
     assert hits == ["/a.png"]
     monkeypatch.setattr(config, "MAX_BYTES", 10)
     assert error(convert(f"{base}/a.png")) == (413, "too_large")
+
+
+def to_docx(client, document):
+    return docx.Document(io.BytesIO(post(client, "pdf-to-word", document.tobytes()).content))
+
+
+def test_pdf_lines_and_boxes_survive(client):
+    d = pymupdf.open()
+    page = d.new_page()
+    page.insert_text((72, 100), "EXPERIENCE", fontsize=13)
+    page.draw_line((72, 106), (520, 106), color=(0, 0, 1), width=1.5)
+    page.insert_text((72, 140), "Some text below the rule.")
+    page.draw_rect((72, 300, 300, 301), color=None, fill=(0, 0.5, 0))
+    page.draw_rect((72, 400, 300, 460), color=None, fill=(1, 0.8, 0))
+    page.draw_line((400, 200), (400, 500.2), color=(1, 0, 0), width=1)
+    xml = to_docx(client, d).element.xml
+    assert "<w:pBdr>" in xml and "0000FF" in xml
+    for color in ("007F00", "FFCC00", "FF0000"):
+        assert color in xml or color.replace("7F", "80") in xml
+    assert xml.count("<wps:wsp>") == 3
+
+
+def test_pdf_forms_bullets_and_fonts(client):
+    d = docx.Document()
+    for label in ("Name", "Born", "Address"):
+        d.add_paragraph(f"{label}: " + "." * 100)
+    d.add_paragraph("First point", style="List Bullet")
+    d.add_paragraph("Second point", style="List Bullet")
+    d.add_paragraph().add_run("Signed").font.name = "Times New Roman"
+    row = d.add_table(1, 2).rows[0]
+    row.cells[0].text, row.cells[1].text = "DIRECTOR\n(Sign here please)", "APPLICANT\n(Sign here please)"
+    out = io.BytesIO()
+    d.save(out)
+    made = post(client, "pdf-to-word", post(client, "word-to-pdf", out.getvalue()).content).content
+    result = docx.Document(io.BytesIO(made))
+    lines = [p.text for p in result.paragraphs]
+    assert all(any(t.startswith(f"{label}:") for t in lines) for label in ("Name", "Born", "Address"))
+    assert sum(t.startswith("•") for t in lines) == 2
+    assert 'w:ascii="Times New Roman"' in result.element.xml and "Liberation" not in result.element.xml
+    with pymupdf.open(stream=post(client, "word-to-pdf", made).content) as p:
+        assert len(p) == 1
+        places = {w[4]: w for w in p[0].get_text("words")}
+        assert abs(places["DIRECTOR"][1] - places["APPLICANT"][1]) < 2
+
+
+def test_unreadable_pdf_pages_become_pictures(client, monkeypatch, tmp_path):
+    from pdf2docx.page.Page import Page
+
+    from app import pdf_layout
+
+    write, calls = Page.make_docx, []
+
+    def fail_once(self, document):
+        calls.append(1)
+        if len(calls) == 2:
+            document.add_paragraph("half written")
+            raise RuntimeError
+        write(self, document)
+
+    monkeypatch.setattr(Page, "make_docx", fail_once)
+    source = tmp_path / "in.pdf"
+    source.write_bytes(pdf(pages=3))
+    pdf_layout.convert(str(source), str(tmp_path / "out.docx"))
+    result = docx.Document(tmp_path / "out.docx")
+    assert len(result.inline_shapes) == 1
+    assert "half written" not in "\n".join(p.text for p in result.paragraphs)
+
+
+def test_equations_and_emoji_reach_the_pdf(client):
+    made = post(client, "markdown-to-word", "Sum $a^2 + b^2$ and 😀 done".encode()).content
+    with pymupdf.open(stream=post(client, "word-to-pdf", made).content) as d:
+        text = d[0].get_text()
+        assert "a" in text.split("Sum")[1].split("and")[0]
+        assert any("Emoji" in f[3] for f in d[0].get_fonts())
+
+
+def test_html_inside_markdown(client):
+    md = b"one<br>two H<sub>2</sub>O <u>line</u> <b>open\n\n<table><tr><td>cell</td></tr></table>\n"
+    d = docx.Document(io.BytesIO(post(client, "markdown-to-word", md).content))
+    runs = {r.text: r for r in d.paragraphs[0].runs}
+    assert d.paragraphs[0].text.startswith("one\ntwo H2O line open")
+    assert runs["2"].font.subscript and runs["line"].font.underline
+    assert d.tables[0].cell(0, 0).text == "cell"
+
+
+def test_word_tables_and_lists_become_plain_markdown(client):
+    d = docx.Document()
+    for item in ("One", "Two"):
+        d.add_paragraph(item, style="List Bullet")
+    t = d.add_table(3, 3, style="Table Grid")
+    for i in range(9):
+        t.cell(i // 3, i % 3).text = f"c{i}"
+    t.cell(1, 0).merge(t.cell(2, 0))
+    t.cell(1, 1).merge(t.cell(1, 2))
+    out = io.BytesIO()
+    d.save(out)
+    text = post(client, "word-to-markdown", out.getvalue()).text
+    assert "- One\n- Two" in text and "<table" not in text
+    rows = [[c.strip() for c in line.strip("|").split("|")] for line in text.splitlines() if line.startswith("|")]
+    assert rows[0] == ["c0", "c1", "c2"] and all(len(r) == 3 for r in rows)
+    assert rows[2] == ["c3<br>c6", "c4<br>c5", ""] and rows[3] == ["", "c7", "c8"]

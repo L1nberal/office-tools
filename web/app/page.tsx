@@ -6,13 +6,13 @@ import { pageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 import { TOOLS } from "@/lib/tools";
 
-const title = `${SITE.name}: Free PDF, Word, Image and QR Tools`;
+const title = `${SITE.name}: Free PDF, Word, QR and Image Tools`;
 
 export const metadata: Metadata = {
   ...pageMetadata(
     "/",
     title,
-    "Free online tools to convert PDF, Word and Markdown files, remove image backgrounds and design QR codes. No sign-up and no watermark.",
+    "Free online tools to convert PDF, Word and Markdown files, design QR codes and remove image backgrounds. No sign-up and no watermark.",
   ),
   title: { absolute: title },
 };
@@ -30,7 +30,7 @@ export default function Home() {
           <div>
             <h1 className="sign text-[clamp(2.25rem,5.2vw,4rem)]">Drop a file. Choose what it becomes.</h1>
             <p className="mt-6 max-w-lg text-xl">
-              Convert PDF, Word and Markdown, cut out photo backgrounds, and design QR codes. It&apos;s free, with no
+              Convert PDF, Word and Markdown, design QR codes, and cut out photo backgrounds. It&apos;s free, with no
               account and no watermark.
             </p>
           </div>

@@ -26,15 +26,10 @@ def main(source: str, target: str, max_pages: int) -> int:
         if not any(page.get_text().strip() for page in doc):
             return SCANNED
 
-    from pdf2docx import Converter
+    from .pdf_layout import convert
 
     logging.disable(logging.CRITICAL)
-    converter = Converter(source)
-    try:
-        # Guessing at tables without borders squeezes nearby lists into narrow cells.
-        converter.convert(target, parse_stream_table=False)
-    finally:
-        converter.close()
+    convert(source, target)
     return 0
 
 

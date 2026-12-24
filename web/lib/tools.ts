@@ -128,8 +128,8 @@ export const TOOLS: Tool[] = [
       {
         heading: "Fonts and layout",
         body: [
-          "Documents in Arial, Times New Roman, Courier New, Calibri and Cambria keep their line and page breaks closely, because we use free fonts designed with the same letter widths. Aptos, the default in recent versions of Word, is replaced with a similar font, so line breaks can move slightly.",
-          "Other fonts are replaced with the closest match unless they're embedded. To embed them in Word for Windows, open File, Options, Save, and tick “Embed fonts in the file”. Vietnamese, Chinese, Japanese and Korean text is supported.",
+          "Documents in common Word fonts, such as Aptos, Calibri, Cambria, Arial, Times New Roman, Segoe UI, Tahoma, Verdana and Georgia, keep their line and page breaks closely, because we use free fonts with the same letter widths. The letter shapes can look slightly different.",
+          "Less common fonts are replaced with a similar one unless they're embedded. To embed them in Word for Windows, open File, Options, Save, and tick “Embed fonts in the file”. Vietnamese, Chinese, Japanese and Korean text is supported.",
         ],
       },
     ],
@@ -242,6 +242,49 @@ export const TOOLS: Tool[] = [
     related: ["markdown-to-word", "pdf-to-word", "word-to-pdf"],
   },
   {
+    slug: "qr-code-generator",
+    color: "#5fd6c4",
+    name: "QR code generator",
+    title: "QR Code Generator with Logo and Colors",
+    description:
+      "Create a free custom QR code with your logo, colors and dot styles. For links, Wi-Fi, contacts and more. Download PNG or SVG. Codes never expire.",
+    heading: "Create a QR code in your own style",
+    lead: "Pick a style, put your picture in the middle, and download a code that never expires.",
+    card: "Design a code for a link, Wi-Fi or contact.",
+    from: "URL",
+    to: "QR",
+    steps: [
+      "Choose what the code should hold: a link, text, Wi-Fi login, email, phone number or contact.",
+      "Put a photo or logo in the middle if you like, then choose a style and adjust the dots, corners and colors.",
+      "Check that the scan test passes, then download a PNG for screens or an SVG for print.",
+    ],
+    sections: [
+      {
+        heading: "Codes that keep working",
+        body: [
+          "Your content is stored in the pattern itself. There's no scan limit and nothing to renew. A link code goes straight to your link, not through our site, so it works for as long as that link does.",
+          "The trade-off is that a printed code can't be changed. If the address might move, point the code at a page on your own site that you can redirect later.",
+        ],
+      },
+      {
+        heading: "Making sure it scans",
+        body: [
+          "Keep the dots clearly darker than the background, and leave the empty margin around the code. Shorter content makes larger dots, which are easier to scan from a distance.",
+          "For print, make the code at least 2 cm (0.8 in) wide for something held in the hand. As a rule of thumb, divide the scanning distance by ten: a poster read from 2 m away needs a code about 20 cm wide. Always scan a test print with two different phones.",
+        ],
+      },
+    ],
+    faq: [
+      { q: "Do these QR codes expire?", a: "No. They're static codes with your content stored directly inside, so there's nothing to expire or subscribe to. A text code set to open as a page needs this site to be online, because the page shows the message." },
+      { q: "Why does my phone show nothing when I scan a text code?", a: "Many phone cameras only react to things they can open, such as links, Wi-Fi logins and contacts, and ignore plain text. Choose \"Open as a page\" and the code becomes a link that shows your message. Plain text codes still work in QR scanner apps." },
+      { q: "Can I use them for my business?", a: "Yes. You can use the codes you make in commercial work, on packaging and in print, at no charge." },
+      { q: "Should I download PNG or SVG?", a: "Use PNG for websites, documents and social posts. Use SVG for print and signs, because it stays sharp at any size." },
+      { q: "Will a picture in the middle stop the code from scanning?", a: "Usually not. Adding a picture switches on the highest error correction, which lets scanners recover the covered part. The scan test warns you if there's a problem." },
+      { q: "Do you see what I put in the code?", a: "No. Codes are made in your browser, and your text, Wi-Fi password and picture are never sent to our server. When a text code opens as a page, the message is in the part of the link that browsers keep to themselves, so our server doesn't receive it either." },
+    ],
+    related: ["remove-background", "markdown-to-word", "word-to-pdf"],
+  },
+  {
     slug: "remove-background",
     color: "#ff9fcf",
     name: "Remove background",
@@ -289,49 +332,6 @@ export const TOOLS: Tool[] = [
       { q: "What happens to my photo?", a: "Your browser sends a smaller copy to our server over an encrypted connection. The server finds the subject and deletes the copy as soon as it's done. That copy is at most 1600 pixels on its longest side." },
     ],
     related: ["qr-code-generator", "word-to-pdf", "pdf-to-word"],
-  },
-  {
-    slug: "qr-code-generator",
-    color: "#5fd6c4",
-    name: "QR code generator",
-    title: "QR Code Generator with Logo and Colors",
-    description:
-      "Create a free custom QR code with your logo, colors and dot styles. For links, Wi-Fi, contacts and more. Download PNG or SVG. Codes never expire.",
-    heading: "Create a QR code in your own style",
-    lead: "Pick a style, put your picture in the middle, and download a code that never expires.",
-    card: "Design a code for a link, Wi-Fi or contact.",
-    from: "URL",
-    to: "QR",
-    steps: [
-      "Choose what the code should hold: a link, text, Wi-Fi login, email, phone number or contact.",
-      "Put a photo or logo in the middle if you like, then choose a style and adjust the dots, corners and colors.",
-      "Check that the scan test passes, then download a PNG for screens or an SVG for print.",
-    ],
-    sections: [
-      {
-        heading: "Codes that keep working",
-        body: [
-          "Your content is stored in the pattern itself. There's no scan limit and nothing to renew. A link code goes straight to your link, not through our site, so it works for as long as that link does.",
-          "The trade-off is that a printed code can't be changed. If the address might move, point the code at a page on your own site that you can redirect later.",
-        ],
-      },
-      {
-        heading: "Making sure it scans",
-        body: [
-          "Keep the dots clearly darker than the background, and leave the empty margin around the code. Shorter content makes larger dots, which are easier to scan from a distance.",
-          "For print, make the code at least 2 cm (0.8 in) wide for something held in the hand. As a rule of thumb, divide the scanning distance by ten: a poster read from 2 m away needs a code about 20 cm wide. Always scan a test print with two different phones.",
-        ],
-      },
-    ],
-    faq: [
-      { q: "Do these QR codes expire?", a: "No. They're static codes with your content stored directly inside, so there's nothing to expire or subscribe to. A text code set to open as a page needs this site to be online, because the page shows the message." },
-      { q: "Why does my phone show nothing when I scan a text code?", a: "Many phone cameras only react to things they can open, such as links, Wi-Fi logins and contacts, and ignore plain text. Choose \"Open as a page\" and the code becomes a link that shows your message. Plain text codes still work in QR scanner apps." },
-      { q: "Can I use them for my business?", a: "Yes. You can use the codes you make in commercial work, on packaging and in print, at no charge." },
-      { q: "Should I download PNG or SVG?", a: "Use PNG for websites, documents and social posts. Use SVG for print and signs, because it stays sharp at any size." },
-      { q: "Will a picture in the middle stop the code from scanning?", a: "Usually not. Adding a picture switches on the highest error correction, which lets scanners recover the covered part. The scan test warns you if there's a problem." },
-      { q: "Do you see what I put in the code?", a: "No. Codes are made in your browser, and your text, Wi-Fi password and picture are never sent to our server. When a text code opens as a page, the message is in the part of the link that browsers keep to themselves, so our server doesn't receive it either." },
-    ],
-    related: ["remove-background", "markdown-to-word", "word-to-pdf"],
   },
 ];
 

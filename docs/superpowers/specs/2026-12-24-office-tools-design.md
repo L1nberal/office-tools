@@ -64,9 +64,11 @@ one large upload taking the site down.
 - **Background remover:** JPG, PNG, WebP. Before/after preview; transparent PNG
   or a solid background color.
 - **PDF → DOCX:** clear message for password-protected files and for scans,
-  which have no text to extract.
-- **DOCX → PDF:** fonts Carlito, Caladea, Liberation and Noto including CJK, so
-  common Word fonts and non-Latin text keep their layout.
+  which have no text to extract. `app/pdf_layout.py` restores what pdf2docx drops:
+  rules, boxes, bullets, form lines, columns and pages it can't parse.
+- **DOCX → PDF:** `converter/fonts/build.py` reshapes free fonts to the letter
+  widths of 26 common Word fonts (`widths.json`, numbers only), so lines and pages
+  break where they do in Word. Carlito, Liberation and Noto cover the rest.
 - **Markdown → DOCX:** upload or paste. GitHub-style tables, task lists, code.
 - **DOCX → Markdown:** copy or download. If the document contains images, the
   result is a zip holding the `.md` and an images folder.

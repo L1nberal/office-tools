@@ -2,7 +2,6 @@
 
 import asyncio
 import io
-import re
 import sys
 import zipfile
 from pathlib import Path
@@ -14,8 +13,8 @@ from .jobs import run
 from .validate import check_docx, check_markdown, check_pdf
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-VIETNAMESE = re.compile("[\u01a0\u01a1\u01af\u01b0\u1ea0-\u1ef9]")
 APP_ROOT = Path(__file__).resolve().parent.parent
+FILTERS = APP_ROOT / "app" / "filters"
 
 PDF_ERRORS = {
     pdf_worker.ENCRYPTED: (
@@ -56,23 +55,12 @@ async def pdf_to_word(data: bytes, job: Path):
     return _result(target), DOCX
 
 
-def _font_env(docx: bytes) -> dict[str, str]:
-    with zipfile.ZipFile(io.BytesIO(docx)) as archive:
-        try:
-            text = archive.read("word/document.xml").decode("utf-8", errors="ignore")
-        except KeyError:
-            return {}
-    if VIETNAMESE.search(text):
-        return {"FONTCONFIG_FILE": str(APP_ROOT / "fonts-no-caladea.conf")}
-    return {}
-
-
 async def word_to_pdf(data: bytes, job: Path):
     (job / "input.docx").write_bytes(check_docx(data))
     await run(
         "soffice", f"-env:UserInstallation=file://{job}/profile", "--headless", "--norestore",
         "--convert-to", "pdf:writer_pdf_Export", "--outdir", str(job), "input.docx",
-        cwd=job, env=_font_env(data),
+        cwd=job,
     )
     return _result(job / "input.pdf"), "application/pdf"
 
@@ -82,7 +70,7 @@ async def markdown_to_word(data: bytes, job: Path):
     target = job / "output.docx"
     await run(
         "pandoc", "--sandbox", "-f", "gfm+yaml_metadata_block", "-t", "docx",
-        "-o", target.name, "input.md", cwd=job,
+        f"--lua-filter={FILTERS / 'to_word.lua'}", "-o", target.name, "input.md", cwd=job,
     )
     return await asyncio.to_thread(_add_table_borders, _result(target)), DOCX
 
@@ -121,7 +109,7 @@ async def word_to_markdown(data: bytes, job: Path):
     target = job / "document.md"
     await run(
         "pandoc", "--sandbox", "-f", "docx", "-t", "gfm", "--wrap=none",
-        "--extract-media=images", "-o", target.name, "input.docx", cwd=job,
+        "--extract-media=images", f"--lua-filter={FILTERS / 'to_markdown.lua'}", "-o", target.name, "input.docx", cwd=job,
     )
     if not target.is_file():
         _result(target)

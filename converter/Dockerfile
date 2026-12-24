@@ -1,9 +1,18 @@
+# Free fonts reshaped to the letter widths of common Word fonts. Only the results are kept.
+FROM python:3.12-slim-trixie AS fonts
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      fonts-crosextra-carlito fonts-liberation fonts-noto-core fonts-dejavu-core fonts-dejavu-extra \
+      fonts-ebgaramond-extra fonts-texgyre fonts-open-sans fonts-comic-neue fonts-lato fonts-roboto-slab \
+    && pip install --no-cache-dir fonttools==4.69.1
+COPY fonts/measure.py fonts/build.py fonts/widths.json /fonts/
+RUN python /fonts/build.py /fonts/widths.json /out
+
 FROM python:3.12-slim-trixie AS base
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      libreoffice-writer-nogui curl \
-      fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation \
-      fonts-noto-core fonts-noto-cjk \
+      libreoffice-writer-nogui libreoffice-math-nogui curl \
+      fonts-crosextra-carlito fonts-liberation \
+      fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/*
 
 # The official pandoc build carries its data files inside, which --sandbox needs.
@@ -27,8 +36,11 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 ORT_DISABLE_TELEMETRY=1
-COPY fonts-local.conf /etc/fonts/local.conf
-COPY fonts-no-caladea.conf LICENSE ./
+COPY --from=fonts /out /usr/local/share/fonts/metric
+COPY fonts/local.conf /etc/fonts/local.conf
+COPY fonts/fallback.conf /etc/fonts/conf.d/35-fallback.conf
+COPY LICENSE ./
+RUN fc-cache -f
 COPY app app
 
 FROM base AS test
