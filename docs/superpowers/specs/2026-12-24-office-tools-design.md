@@ -62,7 +62,10 @@ one large upload taking the site down.
   presets. PNG and SVG download. Warn when contrast is too low to scan.
   It stays in the browser because the preview must update as people type.
 - **Background remover:** JPG, PNG, WebP. Before/after preview; transparent PNG
-  or a solid background color.
+  or a solid background color. When the cutout shows several separate things
+  (`web/lib/parts.ts`), people choose which to keep. This runs in the browser on the
+  server's normal result, so things that touch count as one. The background then breaks
+  into particles (`web/lib/scene.ts`), or fades for people who prefer less motion.
 - **PDF → DOCX:** clear message for password-protected files and for scans,
   which have no text to extract. `app/pdf_layout.py` restores what pdf2docx drops:
   rules, boxes, bullets, form lines, columns and pages it can't parse.

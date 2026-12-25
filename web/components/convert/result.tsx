@@ -5,7 +5,7 @@ import { track } from "@/lib/analytics";
 import { formatBytes, withExtension } from "@/lib/format";
 import type { Converter } from "@/lib/tools";
 import { FileSheet } from "../file-sheet";
-import { Cutout } from "./cutout";
+import { PhotoPicker } from "./photo-picker";
 
 export function useObjectUrl(blob: Blob | null) {
   const [url, setUrl] = useState<string>();
@@ -29,9 +29,11 @@ export function DownloadButton({ blob, name, tool }: { blob: Blob | null; name: 
   );
 }
 
-export function Result({ tool, source, result, onReset }: {
+export function Result({ tool, source, upload, result, onReset }: {
   tool: Converter;
   source: File;
+  /** What was sent to the server: for photos, a smaller copy. */
+  upload: Blob;
   result: Blob;
   onReset: () => void;
 }) {
@@ -39,7 +41,7 @@ export function Result({ tool, source, result, onReset }: {
   const name = withExtension(source.name, zipped ? "zip" : tool.convert.outputExtension);
   const again = <button type="button" className="btn-plain" onClick={onReset}>Convert another</button>;
 
-  if (tool.slug === "remove-background") return <Cutout source={source} result={result} name={name} again={again} />;
+  if (tool.slug === "remove-background") return <PhotoPicker source={source} upload={upload} cutout={result} name={name} again={again} />;
 
   return (
     <div className="sheet p-6 pr-10 sm:p-8 sm:pr-12">

@@ -7,7 +7,7 @@ import { ConversionError } from "./convert-client";
 const UPLOAD_SIDE = 1600;
 const MAX_PIXELS = 25_000_000;
 
-function canvasOf(width: number, height: number) {
+export function canvasOf(width: number, height: number) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -17,7 +17,7 @@ function canvasOf(width: number, height: number) {
   return { canvas, context };
 }
 
-const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
+export const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
   new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("no blob"))), type, quality),
   );

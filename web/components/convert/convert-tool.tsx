@@ -5,18 +5,19 @@ import { track } from "@/lib/analytics";
 import { ConversionError, convertFile } from "@/lib/convert-client";
 import { formatBytes } from "@/lib/format";
 import { takeHandedOff } from "@/lib/handoff";
-import { applyCutout, shrinkForUpload } from "@/lib/photo";
+import { shrinkForUpload } from "@/lib/photo";
 import { MAX_FILE_MB, MAX_PHOTO_MB } from "@/lib/site";
 import { type Converter, getTool } from "@/lib/tools";
 import { DropZone } from "../drop-zone";
 import { FileSheet } from "../file-sheet";
 import { MarkdownInput } from "./markdown-input";
 import { Result } from "./result";
+import { Scanning } from "./scanning";
 
 type State =
   | { step: "idle"; error?: string }
   | { step: "working"; file: File; uploaded: number }
-  | { step: "done"; file: File; result: Blob };
+  | { step: "done"; file: File; upload: Blob; result: Blob };
 
 export function ConvertTool({ slug }: { slug: string }) {
   const tool = getTool(slug) as Converter;
@@ -47,14 +48,13 @@ export function ConvertTool({ slug }: { slug: string }) {
       try {
         const upload = photo ? await shrinkForUpload(file) : file;
         if (running.current !== controller) return;
-        const converted = await convertFile(slug, upload, {
+        const result = await convertFile(slug, upload, {
           signal: controller.signal,
           onUpload: (uploaded) => running.current === controller && setState({ step: "working", file, uploaded }),
         });
-        const result = photo ? await applyCutout(file, converted) : converted;
         if (running.current !== controller) return;
         track("tool_success", { tool: slug });
-        setState({ step: "done", file, result });
+        setState({ step: "done", file, upload, result });
       } catch (e) {
         if (running.current !== controller) return;
         if (e instanceof ConversionError) {
@@ -80,13 +80,13 @@ export function ConvertTool({ slug }: { slug: string }) {
   };
 
   if (state.step === "done")
-    return <Result tool={tool} source={state.file} result={state.result} onReset={reset} />;
+    return <Result tool={tool} source={state.file} upload={state.upload} result={state.result} onReset={reset} />;
 
   if (state.step === "working") {
     const uploading = state.uploaded < 1;
     return (
       <div className="flex min-h-64 flex-col items-center justify-center sheet p-6 text-center" role="status">
-        <FileSheet format={tool.to} className="w-14" />
+        {photo ? <Scanning photo={state.file} /> : <FileSheet format={tool.to} className="w-14" />}
         <p className="mt-4 text-lg font-semibold">{uploading ? "Uploading" : working}…</p>
         <p className="filename max-w-full truncate text-muted">{state.file.name}</p>
         <div className="mt-4 h-2 w-full max-w-sm overflow-hidden rounded-full bg-desk">

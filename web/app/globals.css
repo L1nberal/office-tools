@@ -66,6 +66,15 @@ body {
   .checkerboard {
     background: repeating-conic-gradient(#e2e0ea 0 25%, #fff 0 50%) 0 0 / 20px 20px;
   }
+  /* A bright edge with a trail of light behind it. The box is as wide as the photo. */
+  .scan-light {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, transparent, rgb(111 125 255 / 0.55) 28%, #fff 29.5%, transparent 30%) no-repeat;
+    mix-blend-mode: screen;
+  }
   .picture-well {
     @apply flex min-h-40 min-w-44 cursor-pointer flex-col items-center justify-center gap-3 rounded-lg p-4 hover:bg-brand-soft;
   }
@@ -153,6 +162,10 @@ body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .scan-light {
+    display: block;
+    animation: scan 2.4s ease-in-out infinite alternate;
+  }
   .working-bar {
     animation: slide 1.4s ease-in-out infinite;
   }
@@ -166,6 +179,15 @@ body {
   .folder:hover .folder-papers > :last-child,
   .folder:focus-visible .folder-papers > :last-child {
     transform: translateY(-22px) rotate(4deg);
+  }
+}
+
+@keyframes scan {
+  from {
+    transform: translateX(-30%);
+  }
+  to {
+    transform: translateX(100%);
   }
 }
 

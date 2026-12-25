@@ -292,7 +292,7 @@ export const TOOLS: Tool[] = [
     description:
       "Remove the background from a photo online for free. Upload a JPG, PNG or WebP and download a full-size transparent PNG. No sign-up or watermark.",
     heading: "Remove the background from an image",
-    lead: "Upload a photo and get the subject on its own, as a transparent PNG or on any color you like.",
+    lead: "Upload a photo, choose what to keep, and get it on its own as a transparent PNG or on any color you like.",
     card: "Cut out a person or product in one step.",
     from: "JPG",
     to: "PNG",
@@ -301,11 +301,11 @@ export const TOOLS: Tool[] = [
       accept: ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp",
       pick: "Choose an image",
       outputExtension: "png",
-      working: "Finding the subject. This usually takes 10 to 20 seconds",
+      working: "Scanning your photo. This usually takes 10 to 20 seconds",
     },
     steps: [
       "Choose a JPG, PNG or WebP, or drop it onto the box above.",
-      "Wait up to half a minute while the subject is separated from the background.",
+      "Wait up to half a minute while we scan the photo. If it shows several separate things, tap the ones you don't want.",
       "Keep it transparent or pick a background color, then download the PNG.",
     ],
     sections: [
@@ -326,6 +326,7 @@ export const TOOLS: Tool[] = [
     ],
     faq: [
       { q: "Does it lower the quality of my photo?", a: "No. Your image keeps its size up to 25 megapixels. Larger photos are scaled down to that." },
+      { q: "Can I keep only one of several things in a photo?", a: "Yes, when they don't touch. Each separate thing gets its own button, and you choose which ones stay. People or objects that touch or overlap count as one." },
       { q: "Can I use iPhone HEIC photos?", a: "Not directly. Export the photo as a JPG first. On an iPhone, Settings, Camera, Formats, Most Compatible makes new photos JPG." },
       { q: "Can I remove the background from a logo?", a: "You can try, but the tool is made for photos and may drop thin lines or separate letters. For a logo, the original vector file gives a better result." },
       { q: "Is there a size limit?", a: "Photos can be up to 50 MB, and you can run 20 conversions every 10 minutes. There's no account and no watermark." },
