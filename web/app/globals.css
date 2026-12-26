@@ -70,14 +70,20 @@ body {
   .checkerboard {
     background: repeating-conic-gradient(#e2e0ea 0 25%, #fff 0 50%) 0 0 / 20px 20px;
   }
-  /* A bright edge with a trail of light behind it. The box is as wide as the photo. */
+  /* A bright line with a glow on both sides. The box is as wide as the photo, with the line in its middle. */
   .scan-light {
     display: none;
     position: absolute;
     inset: 0;
-    background:
-      linear-gradient(90deg, transparent, rgb(111 125 255 / 0.55) 28%, #fff 29.5%, transparent 30%) no-repeat;
-    mix-blend-mode: screen;
+    background: linear-gradient(
+      90deg,
+      transparent 22%,
+      rgb(111 125 255 / 0.6) 49%,
+      #fff 49.5% 50.5%,
+      rgb(111 125 255 / 0.6) 51%,
+      transparent 78%
+    );
+    will-change: transform;
   }
   .picture-well {
     @apply flex min-h-40 min-w-44 cursor-pointer flex-col items-center justify-center gap-3 rounded-lg p-4 hover:bg-brand-soft;
@@ -168,7 +174,7 @@ body {
 @media (prefers-reduced-motion: no-preference) {
   .scan-light {
     display: block;
-    animation: scan 2.4s ease-in-out infinite alternate;
+    animation: scan 1.5s linear infinite alternate;
   }
   .working-bar {
     animation: slide 1.4s ease-in-out infinite;
@@ -186,12 +192,13 @@ body {
   }
 }
 
+/* Turns around at the photo's edges, so the line never leaves it and seems to stop. */
 @keyframes scan {
   from {
-    transform: translateX(-30%);
+    transform: translateX(-49%);
   }
   to {
-    transform: translateX(100%);
+    transform: translateX(49%);
   }
 }
 
