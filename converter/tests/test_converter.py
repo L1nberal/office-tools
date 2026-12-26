@@ -8,12 +8,13 @@ import zipfile
 
 import docx
 import httpx
+import numpy as np
 import pymupdf
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
-from app import config, engines, jobs, source
+from app import background, config, engines, jobs, source
 from app.errors import ConvertError
 from app.main import app
 
@@ -130,6 +131,21 @@ def test_word_to_markdown_with_images_is_a_zip(client):
     images = [n for n in z.namelist() if n.startswith("images/")]
     assert len(images) == 1
     assert images[0] in z.read("document.md").decode()
+
+
+def test_background_keeps_half_certain_subjects_solid():
+    mask = np.zeros((1024, 1024), dtype=np.float32)
+    mask[200:800, 200:500] = 0.3  # The model saw it, but wasn't sure.
+    mask[300:320, 300:320] = 0.06  # A gap in what it saw.
+    mask[200:800, 600:900] = 1
+    mask[400:600, 700:800] = 0  # A real hole, such as the inside of a handle.
+    mask[200:800, 900:912] = np.linspace(1, 0, 12)  # A soft edge.
+    alpha = np.asarray(background._solidify(mask))
+    assert alpha[220:780, 220:480].min() >= 250
+    assert alpha[220:780, 620:680].min() >= 250
+    assert alpha[420:580, 720:780].max() == 0
+    assert alpha[:150].max() == 0 and alpha[:, 950:].max() == 0
+    assert 40 < alpha[500, 908] < 200
 
 
 def test_remove_background(client):

@@ -4,7 +4,7 @@ import io
 import threading
 
 import numpy as np
-from PIL import Image, ImageChops, ImageOps
+from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 from . import config
 from .errors import ConvertError
@@ -12,6 +12,7 @@ from .validate import unsupported
 
 Image.MAX_IMAGE_PIXELS = None  # We check the size ourselves, before decoding.
 SIDE = 1024
+HAZE = 0.02  # Less certain than this is background.
 _lock = threading.Lock()
 _session = None
 
@@ -52,6 +53,30 @@ def _open(data: bytes) -> Image.Image:
         raise unsupported("This image is damaged and couldn't be read.") from None
 
 
+def _solidify(mask: np.ndarray) -> Image.Image:
+    """Turns the model's certainty, 0 to 1, into opacity.
+
+    The model often finds a subject but is only half sure of it. Used directly, that makes the
+    subject see-through. Here everything well inside it becomes solid, and its edge fades from
+    solid to nothing however sure the model was, which keeps hair and fur soft.
+    """
+    # A quarter of the size is plenty for looking at what surrounds each pixel.
+    small = Image.fromarray((mask * 255).astype(np.uint8)).resize((SIDE // 4, SIDE // 4), Image.Resampling.BOX)
+
+    def full_size(image: Image.Image) -> np.ndarray:
+        return np.asarray(image.resize((SIDE, SIDE), Image.Resampling.BILINEAR), dtype=np.float32) / 255
+
+    nearby = full_size(small.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(4)))
+    edge = (mask - HAZE) / (np.maximum(nearby * 0.75, 0.15) - HAZE)
+
+    # Closes small gaps, but only where the model saw a trace of something, so real holes stay open.
+    found = small.point(lambda v: 255 if v > 25 else 0).filter(ImageFilter.MaxFilter(11)).filter(ImageFilter.MinFilter(11))
+    found = ImageChops.darker(found, small.point(lambda v: 255 if v > 10 else 0))
+    inside = full_size(found.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.GaussianBlur(1)))
+
+    return Image.fromarray((np.clip(np.maximum(edge, inside), 0, 1) * 255).astype(np.uint8))
+
+
 def remove_background(data: bytes) -> bytes:
     image = _open(data)
     rgb = Image.new("RGB", image.size, "white")
@@ -63,9 +88,7 @@ def remove_background(data: bytes) -> bytes:
     mask = model.run(None, {model.get_inputs()[0].name: tensor})[0][0, 0]
     mask = (mask - mask.min()) / max(float(mask.max() - mask.min()), 1e-6)
 
-    alpha = Image.fromarray((mask * 255).astype(np.uint8)).resize(
-        image.size, Image.Resampling.LANCZOS
-    )
+    alpha = _solidify(mask).resize(image.size, Image.Resampling.LANCZOS)
     image.putalpha(ImageChops.multiply(alpha, image.getchannel("A")))
     out = io.BytesIO()
     image.save(out, "PNG", compress_level=4)
