@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   },
   output: onVercel ? undefined : "standalone",
   poweredByHeader: false,
+  // Each language has its own root layout, so the 404 page needs one of its own.
+  experimental: { globalNotFound: true },
   turbopack: {
     rules: {
       "*.css": {

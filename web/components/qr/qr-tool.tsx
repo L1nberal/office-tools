@@ -7,6 +7,7 @@ import {
 } from "@/lib/qr";
 import { SITE } from "@/lib/site";
 import { useObjectUrl } from "../convert/result";
+import { useLocale, useText } from "../text";
 import { Choices } from "./choices";
 import { ContentForm, EMPTY } from "./content-form";
 import { type Picture, PictureForm } from "./picture-form";
@@ -14,6 +15,7 @@ import { type QrInput, renderSvg, scans, SIZE, toPng } from "./render";
 import { StyleForm } from "./style-form";
 
 const EXAMPLE = "https://example.com";
+const TEXT_PAGE_BASE = { en: "", vi: "/vi" };
 
 type Output = {
   /** What this code was made from. It's out of date once this differs from the current input. */
@@ -25,6 +27,8 @@ type Output = {
 };
 
 export function QrTool() {
+  const locale = useLocale();
+  const { qr: text, convert: { download } } = useText();
   const [type, setType] = useState<QrContent["type"]>("link");
   const [contents, setContents] = useState<typeof EMPTY>(EMPTY);
   const [asPage, setAsPage] = useState(true);
@@ -37,7 +41,7 @@ export function QrTool() {
 
   const site = textPageSite(SITE.url, typeof window === "undefined" ? SITE.url : window.location.origin);
   const plain = buildPayload(contents[type]);
-  const payload = plain && type === "text" && asPage ? textPageUrl(site.url, plain) : plain;
+  const payload = plain && type === "text" && asPage ? textPageUrl(site.url + TEXT_PAGE_BASE[locale], plain) : plain;
 
   const input = useMemo<QrInput>(() => {
     const data = payload || EXAMPLE;
@@ -85,13 +89,8 @@ export function QrTool() {
   const dense = (current?.dots ?? 0) > DENSE_ABOVE;
   const problem =
     status === "too-long"
-      ? "That's too much content for one QR code. Shorten it, or remove the picture."
-      : (colors ??
-        (status === "unreadable"
-          ? "Our scan test couldn't read this design. Try simpler dots, a smaller picture or stronger colors."
-          : dense
-            ? "This much content makes the dots very small, and many phones will struggle. Shorten it, or put it on a web page and link to that."
-            : null));
+      ? "tooLong"
+      : (colors ?? (status === "unreadable" ? "unreadable" : dense ? "dense" : null));
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
@@ -103,17 +102,17 @@ export function QrTool() {
           textOptions={
             <div>
               <Choices
-                label="When someone scans it"
+                label={text.onScan}
                 value={asPage ? "page" : "plain"}
-                options={[["page", "Open as a page"], ["plain", "Plain text only"]]}
+                options={[["page", text.asPage], ["plain", text.plain]]}
                 onChange={(v) => setAsPage(v === "page")}
               />
               <p className="mt-2 text-[15px] text-muted">
                 {!asPage
-                  ? "Many phone cameras show nothing for plain text. People may need a QR scanner app."
+                  ? text.plainNote
                   : site.reachable
-                    ? "The code opens a page showing your text, so ordinary phone cameras can read it."
-                    : "This site is only running on this computer, so phones can't open the page yet. It will work once the site is online."}
+                    ? text.pageNote
+                    : text.localNote}
               </p>
             </div>
           }
@@ -121,29 +120,29 @@ export function QrTool() {
         <PictureForm picture={picture} onChange={setPicture} />
         <StyleForm style={style} onChange={setStyle} />
         <fieldset>
-          <legend className="legend">Fine-tuning</legend>
+          <legend className="legend">{text.tuning}</legend>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1 block text-[15px] font-medium">Damage resistance</span>
+              <span className="mb-1 block text-[15px] font-medium">{text.resistance}</span>
               <select
                 className="field disabled:bg-desk"
                 value={picture ? "H" : correction}
                 disabled={Boolean(picture)}
                 onChange={(e) => setCorrection(e.target.value as Correction)}
               >
-                <option value="auto">Automatic</option>
-                <option value="L">Low, fewest dots</option>
-                <option value="M">Medium</option>
-                <option value="Q">High</option>
-                <option value="H">Highest</option>
+                <option value="auto">{text.levels.auto}</option>
+                <option value="L">{text.levels.L}</option>
+                <option value="M">{text.levels.M}</option>
+                <option value="Q">{text.levels.Q}</option>
+                <option value="H">{text.levels.H}</option>
               </select>
             </label>
             <label className="block">
-              <span className="mb-1 block text-[15px] font-medium">Margin</span>
+              <span className="mb-1 block text-[15px] font-medium">{text.margin}</span>
               <select className="field" value={margin} onChange={(e) => setMargin(Number(e.target.value))}>
-                <option value={0.04}>Narrow</option>
-                <option value={0.1}>Standard</option>
-                <option value={0.15}>Wide</option>
+                <option value={0.04}>{text.margins.narrow}</option>
+                <option value={0.1}>{text.margins.standard}</option>
+                <option value={0.15}>{text.margins.wide}</option>
               </select>
             </label>
           </div>
@@ -153,18 +152,18 @@ export function QrTool() {
       <div className="sheet p-5 sm:p-8 lg:sticky lg:top-6">
         <div className="mx-auto mt-4 aspect-square max-w-80 overflow-hidden rounded-lg">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {url && <img src={url} alt="Your QR code" className={`size-full ${payload && current ? "" : "opacity-40"}`} />}
+          {url && <img src={url} alt={text.codeAlt} className={`size-full ${payload && current ? "" : "opacity-40"}`} />}
         </div>
         <p role="status" className={`mt-3 min-h-14 text-[15px] ${problem ? "font-medium text-alert" : "text-muted"}`}>
-          {problem ??
+          {(problem && text.problems[problem]) ??
             (!payload
-              ? "This is an example. Add your content to make your own."
+              ? text.example
               : status === "scans"
-                ? "Scan test passed. Try it with your phone too."
-                : "Checking that it scans…")}
+                ? text.passed
+                : text.checking)}
         </p>
         <label className="mt-2 block">
-          <span className="mb-1 block text-[15px] font-medium">PNG size</span>
+          <span className="mb-1 block text-[15px] font-medium">{text.pngSize}</span>
           <select className="field" value={size} onChange={(e) => setSize(Number(e.target.value))}>
             {[1000, 2000, 4000].map((s) => (
               <option key={s} value={s}>{s} × {s} px</option>
@@ -172,8 +171,8 @@ export function QrTool() {
           </select>
         </label>
         <div className="mt-4 grid gap-2.5">
-          <button type="button" className="btn-main text-lg" disabled={!ready} onClick={() => save("png")}>Download PNG</button>
-          <button type="button" className="btn-plain" disabled={!ready} onClick={() => save("svg")}>Download SVG</button>
+          <button type="button" className="btn-main text-lg" disabled={!ready} onClick={() => save("png")}>{download("PNG")}</button>
+          <button type="button" className="btn-plain" disabled={!ready} onClick={() => save("svg")}>{download("SVG")}</button>
         </div>
       </div>
     </div>

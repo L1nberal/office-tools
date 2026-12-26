@@ -2,7 +2,7 @@ import { ProsePage } from "@/components/prose-page";
 import { pageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 
-export const metadata = pageMetadata("/contact", "Contact", `How to reach ${SITE.name} about a problem, a question or a suggestion.`, "/opengraph-image");
+export const metadata = pageMetadata("contact", "en", "Contact", `How to reach ${SITE.name} about a problem, a question or a suggestion.`, true);
 
 export default function Page() {
   return (

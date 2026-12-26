@@ -7,9 +7,10 @@ import { formatBytes } from "@/lib/format";
 import { takeHandedOff } from "@/lib/handoff";
 import { shrinkForUpload } from "@/lib/photo";
 import { MAX_FILE_MB, MAX_PHOTO_MB } from "@/lib/site";
-import { type Converter, getTool } from "@/lib/tools";
+import type { Converter } from "@/lib/tools";
 import { DropZone } from "../drop-zone";
 import { FileSheet } from "../file-sheet";
+import { useLocale, useText } from "../text";
 import { MarkdownInput } from "./markdown-input";
 import { Result } from "./result";
 import { Scanning } from "./scanning";
@@ -19,8 +20,12 @@ type State =
   | { step: "working"; file: File; uploaded: number }
   | { step: "done"; file: File; upload: Blob; result: Blob };
 
-export function ConvertTool({ slug }: { slug: string }) {
-  const tool = getTool(slug) as Converter;
+export type ConvertInfo = Pick<Converter, "slug" | "to" | "convert">;
+
+export function ConvertTool({ tool }: { tool: ConvertInfo }) {
+  const { slug } = tool;
+  const locale = useLocale();
+  const text = useText().convert;
   const photo = slug === "remove-background";
   const maxMb = photo ? MAX_PHOTO_MB : MAX_FILE_MB;
   const { extensions, accept, pick, working, paste } = tool.convert;
@@ -33,13 +38,13 @@ export function ConvertTool({ slug }: { slug: string }) {
       const fail = (error: string) => setState({ step: "idle", error });
       const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
       if (["heic", "heif"].includes(extension) && photo)
-        return fail("HEIC photos aren't supported yet. Export the photo as JPG first.");
+        return fail(text.heic);
       if (extension === "doc" && extensions.includes("docx"))
-        return fail("This is an older .doc file. Open it in Word, save it as .docx, then try again.");
+        return fail(text.oldDoc);
       if (!extensions.includes(extension))
-        return fail(`This tool opens ${extensions.map((e) => `.${e}`).join(", ")} files. ${file.name} is a different kind.`);
+        return fail(text.wrongType(extensions.map((e) => `.${e}`).join(", "), file.name));
       if (file.size > maxMb * 1024 * 1024)
-        return fail(`This file is ${formatBytes(file.size)}. Files can be up to ${maxMb} MB.`);
+        return fail(text.tooBig(formatBytes(file.size, locale), maxMb));
 
       const controller = new AbortController();
       running.current = controller;
@@ -59,11 +64,11 @@ export function ConvertTool({ slug }: { slug: string }) {
         if (running.current !== controller) return;
         if (e instanceof ConversionError) {
           track("tool_error", { tool: slug, reason: e.code });
-          fail(e.message);
+          fail(text.errors[e.code] ?? e.message);
         } else setState({ step: "idle" });
       }
     },
-    [slug, extensions, photo, maxMb],
+    [slug, extensions, photo, maxMb, text, locale],
   );
 
   useEffect(() => {
@@ -87,7 +92,7 @@ export function ConvertTool({ slug }: { slug: string }) {
     return (
       <div className="flex min-h-64 flex-col items-center justify-center sheet p-6 text-center" role="status">
         {photo ? <Scanning photo={state.file} /> : <FileSheet format={tool.to} className="w-14" />}
-        <p className="mt-4 text-lg font-semibold">{uploading ? "Uploading" : working}…</p>
+        <p className="mt-4 text-lg font-semibold">{uploading ? text.uploading : working}…</p>
         <p className="filename max-w-full truncate text-muted">{state.file.name}</p>
         <div className="mt-4 h-2 w-full max-w-sm overflow-hidden rounded-full bg-desk">
           {uploading ? (
@@ -96,7 +101,7 @@ export function ConvertTool({ slug }: { slug: string }) {
             <div className="working-bar h-full w-1/3 rounded-full bg-brand" />
           )}
         </div>
-        <button type="button" className="btn-plain mt-5" onClick={reset}>Cancel</button>
+        <button type="button" className="btn-plain mt-5" onClick={reset}>{text.cancel}</button>
       </div>
     );
   }
@@ -112,7 +117,7 @@ export function ConvertTool({ slug }: { slug: string }) {
       <DropZone
         accept={accept}
         label={pick}
-        hint={`${extensions.map((e) => e.toUpperCase()).join(", ")} up to ${maxMb} MB. Deleted right after converting.`}
+        hint={text.hint(extensions.map((e) => e.toUpperCase()).join(", "), maxMb)}
         onFile={start}
       />
     </div>

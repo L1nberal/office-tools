@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useText } from "./text";
 
 /** A file picker that also takes a dropped file. */
 export function DropZone({ accept, label, hint, onFile }: {
@@ -9,6 +10,7 @@ export function DropZone({ accept, label, hint, onFile }: {
   hint: string;
   onFile: (file: File) => void;
 }) {
+  const text = useText().drop;
   const id = useId();
   const [over, setOver] = useState(false);
   return (
@@ -39,7 +41,7 @@ export function DropZone({ accept, label, hint, onFile }: {
         }}
       />
       <span className="btn-main text-lg group-hover:bg-brand">{label}</span>
-      <span className="mt-3 hidden text-muted sm:block">{over ? "Let go to add it" : "or drop it here"}</span>
+      <span className="mt-3 hidden text-muted sm:block">{over ? text.over : text.or}</span>
       <span className="mt-3 text-sm text-muted">{hint}</span>
     </label>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import type { QrContent } from "@/lib/qr";
+import { useText } from "../text";
 
 export const EMPTY: { [T in QrContent["type"]]: Extract<QrContent, { type: T }> } = {
   link: { type: "link", url: "" },
@@ -9,10 +10,6 @@ export const EMPTY: { [T in QrContent["type"]]: Extract<QrContent, { type: T }> 
   email: { type: "email", to: "", subject: "", body: "" },
   phone: { type: "phone", number: "" },
   contact: { type: "contact", name: "", phone: "", email: "", company: "", website: "" },
-};
-
-const LABELS: Record<QrContent["type"], string> = {
-  link: "Link", text: "Text", wifi: "Wi-Fi", email: "Email", phone: "Phone", contact: "Contact",
 };
 
 function Field({ label, ...input }: { label: string } & React.ComponentProps<"input">) {
@@ -30,12 +27,13 @@ export function ContentForm({ content, textOptions, onType, onChange }: {
   onType: (type: QrContent["type"]) => void;
   onChange: (content: QrContent) => void;
 }) {
+  const text = useText().qr;
   const set = (patch: object) => onChange({ ...content, ...patch } as QrContent);
   return (
     <fieldset>
-      <legend className="legend">Content</legend>
+      <legend className="legend">{text.content}</legend>
       <div className="mb-4 flex flex-wrap gap-2">
-        {(Object.keys(LABELS) as QrContent["type"][]).map((type) => (
+        {(Object.keys(EMPTY) as QrContent["type"][]).map((type) => (
           <button
             key={type}
             type="button"
@@ -43,61 +41,61 @@ export function ContentForm({ content, textOptions, onType, onChange }: {
             onClick={() => onType(type)}
             className="chip"
           >
-            {LABELS[type]}
+            {text.types[type]}
           </button>
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-2 [&>*:only-child]:col-span-full">
         {content.type === "link" && (
-          <Field label="Web address" type="text" inputMode="url" placeholder="example.com/menu" value={content.url} onChange={(e) => set({ url: e.target.value })} />
+          <Field label={text.webAddress} type="text" inputMode="url" placeholder={text.webExample} value={content.url} onChange={(e) => set({ url: e.target.value })} />
         )}
         {content.type === "text" && (
           <label className="block">
-            <span className="mb-1 block text-[15px] font-medium">Text</span>
+            <span className="mb-1 block text-[15px] font-medium">{text.text}</span>
             <textarea className="field" rows={4} value={content.text} onChange={(e) => set({ text: e.target.value })} />
           </label>
         )}
         {content.type === "text" && textOptions}
         {content.type === "wifi" && (
           <>
-            <Field label="Network name" value={content.ssid} onChange={(e) => set({ ssid: e.target.value })} />
+            <Field label={text.network} value={content.ssid} onChange={(e) => set({ ssid: e.target.value })} />
             <label className="block">
-              <span className="mb-1 block text-[15px] font-medium">Security</span>
+              <span className="mb-1 block text-[15px] font-medium">{text.security}</span>
               <select className="field" value={content.security} onChange={(e) => set({ security: e.target.value })}>
-                <option value="WPA">WPA, WPA2 or WPA3</option>
+                <option value="WPA">{text.wpa}</option>
                 <option value="WEP">WEP</option>
-                <option value="nopass">None</option>
+                <option value="nopass">{text.noSecurity}</option>
               </select>
             </label>
             {content.security !== "nopass" && (
-              <Field label="Password" value={content.password} onChange={(e) => set({ password: e.target.value })} />
+              <Field label={text.password} value={content.password} onChange={(e) => set({ password: e.target.value })} />
             )}
             <label className="flex items-center gap-2 self-end py-2.5">
               <input type="checkbox" className="size-5 accent-brand" checked={content.hidden} onChange={(e) => set({ hidden: e.target.checked })} />
-              Hidden network
+              {text.hidden}
             </label>
           </>
         )}
         {content.type === "email" && (
           <>
-            <Field label="Email address" type="email" value={content.to} onChange={(e) => set({ to: e.target.value })} />
-            <Field label="Subject (optional)" value={content.subject} onChange={(e) => set({ subject: e.target.value })} />
+            <Field label={text.email} type="email" value={content.to} onChange={(e) => set({ to: e.target.value })} />
+            <Field label={text.subject} value={content.subject} onChange={(e) => set({ subject: e.target.value })} />
             <label className="col-span-full block">
-              <span className="mb-1 block text-[15px] font-medium">Message (optional)</span>
+              <span className="mb-1 block text-[15px] font-medium">{text.message}</span>
               <textarea className="field" rows={3} value={content.body} onChange={(e) => set({ body: e.target.value })} />
             </label>
           </>
         )}
         {content.type === "phone" && (
-          <Field label="Phone number" type="tel" placeholder="+1 555 010 9999" value={content.number} onChange={(e) => set({ number: e.target.value })} />
+          <Field label={text.phone} type="tel" placeholder={text.phoneExample} value={content.number} onChange={(e) => set({ number: e.target.value })} />
         )}
         {content.type === "contact" && (
           <>
-            <Field label="Full name" value={content.name} onChange={(e) => set({ name: e.target.value })} />
-            <Field label="Phone (optional)" type="tel" value={content.phone} onChange={(e) => set({ phone: e.target.value })} />
-            <Field label="Email (optional)" type="email" value={content.email} onChange={(e) => set({ email: e.target.value })} />
-            <Field label="Company (optional)" value={content.company} onChange={(e) => set({ company: e.target.value })} />
-            <Field label="Website (optional)" value={content.website} onChange={(e) => set({ website: e.target.value })} />
+            <Field label={text.name} value={content.name} onChange={(e) => set({ name: e.target.value })} />
+            <Field label={text.contactPhone} type="tel" value={content.phone} onChange={(e) => set({ phone: e.target.value })} />
+            <Field label={text.contactEmail} type="email" value={content.email} onChange={(e) => set({ email: e.target.value })} />
+            <Field label={text.company} value={content.company} onChange={(e) => set({ company: e.target.value })} />
+            <Field label={text.website} value={content.website} onChange={(e) => set({ website: e.target.value })} />
           </>
         )}
       </div>

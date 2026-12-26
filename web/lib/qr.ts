@@ -1,3 +1,5 @@
+import type { Text } from "./text";
+
 export type QrContent =
   | { type: "link"; url: string }
   | { type: "text"; text: string }
@@ -118,11 +120,11 @@ export function contrastRatio(a: string, b: string) {
 }
 
 /** Why a color choice may not scan, or null when it's fine. */
-export function colorProblem(foregrounds: string[], background: string) {
+export function colorProblem(foregrounds: string[], background: string): "inverted" | "faint" | null {
   if (foregrounds.some((f) => luminance(f) >= luminance(background)))
-    return "Many scanners need dark dots on a light background. Swap the colors or darken the dots.";
+    return "inverted";
   if (foregrounds.some((f) => contrastRatio(f, background) < 3.5))
-    return "These colors are too close together to scan reliably. Darken the dots or lighten the background.";
+    return "faint";
   return null;
 }
 
@@ -153,7 +155,7 @@ const style = (s: Partial<QrStyle> & { color: string }): QrStyle => ({
   ...s,
 });
 
-export const PRESETS: { name: string; style: QrStyle }[] = [
+export const PRESETS: { name: keyof Text["qr"]["presets"]; style: QrStyle }[] = [
   { name: "Classic", style: style({ color: "#000000" }) },
   { name: "Soft", style: style({ color: "#1b2a41", dots: "rounded", corners: "extra-rounded", centers: "dot" }) },
   { name: "Dots", style: style({ color: "#14532d", dots: "dots", corners: "dot", centers: "dot", cornerColor: "#0a7a4b" }) },

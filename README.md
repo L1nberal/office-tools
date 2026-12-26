@@ -105,6 +105,16 @@ The names below are for your own server's `.env`. On Vercel, add `NEXT_PUBLIC_` 
    mode for both advertising and analytics. Until a visitor in Europe answers, ads and analytics storage stay denied.
    Leave Auto ads off, or keep them away from the tools, so ads can't be mistaken for download buttons.
 
+## Languages
+
+English is at `/` and Vietnamese at `/vi`. Every page links to its other version for visitors and, through `hreflang`,
+for search engines. When you change one language, change the other:
+
+- `web/lib/routes.ts`: page addresses
+- `web/lib/tools.ts` and `web/lib/tools.vi.ts`: tool pages
+- `web/lib/text/`: buttons, labels and messages
+- `web/app/(en)/` and `web/app/vi/`: about, contact, privacy and terms
+
 ## Limits
 
 Set these as `environment` values on the `converter` service: `MAX_PDF_PAGES` (100), `MAX_IMAGE_MEGAPIXELS` (25),

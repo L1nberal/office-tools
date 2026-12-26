@@ -1,9 +1,12 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { withExtension } from "./format";
 import {
   buildPayload, colorProblem, contrastRatio, correctionFor, PRESETS, readTextPage, textPageSite, textPageUrl, toUtf8Binary,
 } from "./qr";
 import { checkRateLimit, clientKey, LIMIT, WINDOW_MS } from "./rate-limit";
+import { LOCALES, PATHS, translatePath } from "./routes";
+import { TEXT } from "./text";
 import { TOOLS } from "./tools";
 
 describe("rate limit", () => {
@@ -70,21 +73,48 @@ describe("QR payloads", () => {
     expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21);
     for (const { style: s } of PRESETS)
       expect(colorProblem([s.color, s.cornerColor, ...(s.color2 ? [s.color2] : [])], s.background)).toBeNull();
-    expect(colorProblem(["#ffffff"], "#000000")).toMatch(/dark dots/);
-    expect(colorProblem(["#ffcc00"], "#ffffff")).toMatch(/too close/);
+    expect(colorProblem(["#ffffff"], "#000000")).toBe("inverted");
+    expect(colorProblem(["#ffcc00"], "#ffffff")).toBe("faint");
   });
 });
 
-describe("tool pages", () => {
+describe.each(LOCALES)("tool pages in %s", (locale) => {
+  const tools = TOOLS[locale];
   it("have unique metadata of a sensible length", () => {
-    for (const key of ["slug", "title", "description", "heading"] as const)
-      expect(new Set(TOOLS.map((t) => t[key])).size).toBe(TOOLS.length);
-    for (const t of TOOLS) {
+    for (const key of ["slug", "path", "title", "description", "heading"] as const)
+      expect(new Set(tools.map((t) => t[key])).size).toBe(tools.length);
+    for (const t of tools) {
       expect(`${t.title} | Office Tools`.length, t.title).toBeLessThanOrEqual(60);
       expect(t.description.length, t.slug).toBeGreaterThan(100);
       expect(t.description.length, t.slug).toBeLessThanOrEqual(160);
       expect(t.faq.length).toBeGreaterThanOrEqual(4);
     }
+  });
+});
+
+describe("languages", () => {
+  it("leads from every page to the same page in the other language", () => {
+    for (const { en, vi } of Object.values(PATHS)) {
+      expect(translatePath(en, "vi")).toBe(vi);
+      expect(translatePath(vi, "en")).toBe(en);
+      expect(vi).toMatch(/^\/vi(\/[a-z-]+)?$/);
+    }
+    expect(translatePath("/t", "vi")).toBe("/vi");
+  });
+  it("has a Vietnamese message for every error the server can send", () => {
+    const read = (dir: string) =>
+      readdirSync(dir).filter((f) => /\.(py|ts)$/.test(f)).map((f) => readFileSync(`${dir}/${f}`, "utf8")).join("\n");
+    const source = [
+      read("../converter/app"), read("lib"),
+      readFileSync("app/api/convert/[tool]/route.ts", "utf8"), readFileSync("app/api/upload/route.ts", "utf8"),
+    ].join("\n");
+    const codes = [
+      ...source.matchAll(/Conver(?:t|sion)Error\(\s*"(\w+)"/g),
+      ...source.matchAll(/fail\(\s*\d+,\s*"(\w+)"/g),
+      ...source.matchAll(/pdf_worker\.\w+: \(\s*"(\w+)"/g),
+    ].map((m) => m[1]);
+    expect(new Set(codes).size).toBeGreaterThan(12);
+    for (const code of codes) expect(TEXT.vi.convert.errors, code).toHaveProperty(code);
   });
 });
 

@@ -25,5 +25,5 @@ gtag('consent','default',${JSON.stringify(all("granted"))});
 gtag('js',new Date());${SITE.gaId ? `gtag('config',${JSON.stringify(SITE.gaId)});` : ""}
 ${JSON.stringify(sources)}.forEach(function(src){var s=document.createElement('script');s.async=true;s.src=src;if(src.indexOf('adsbygoogle')>0)s.crossOrigin='anonymous';document.head.appendChild(s)});`;
   // Text pages carry someone's message in their address, which must not reach Google.
-  return <script dangerouslySetInnerHTML={{ __html: `if(location.pathname!=='/t'){${setup.replace("function gtag(){", "window.gtag=function(){")}}` }} />;
+  return <script dangerouslySetInnerHTML={{ __html: `if(!/^(\\/vi)?\\/t$/.test(location.pathname)){${setup.replace("function gtag(){", "window.gtag=function(){")}}` }} />;
 }

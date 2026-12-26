@@ -1,7 +1,7 @@
 import { after, type NextRequest } from "next/server";
 import { fail, MAX_BYTES, refuse, tooLarge } from "@/lib/api";
 import { isUploadId, readLink, removeUpload, storageEnabled } from "@/lib/storage";
-import { CONVERTERS } from "@/lib/tools";
+import { convertersIn } from "@/lib/tools";
 
 /** Seconds. Vercel stops the function after this. */
 export const maxDuration = 180;
@@ -29,7 +29,7 @@ async function readCapped(request: Request) {
 /** Converts the request body or, with ?upload=<id>, a file the browser put in storage first. */
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/convert/[tool]">) {
   const { tool } = await ctx.params;
-  if (!CONVERTERS.some((t) => t.slug === tool)) return fail(404, "not_found", "There's no such tool.");
+  if (!convertersIn("en").some((t) => t.slug === tool)) return fail(404, "not_found", "There's no such tool.");
 
   const upload = request.nextUrl.searchParams.get("upload");
   if (upload !== null && !(storageEnabled() && isUploadId(upload)))

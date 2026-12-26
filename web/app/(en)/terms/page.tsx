@@ -3,7 +3,7 @@ import { ProsePage } from "@/components/prose-page";
 import { pageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 
-export const metadata = pageMetadata("/terms", "Terms of use", `The terms for using the free file tools on ${SITE.name}.`, "/opengraph-image");
+export const metadata = pageMetadata("terms", "en", "Terms of use", `The terms for using the free file tools on ${SITE.name}.`, true);
 
 export default function Page() {
   return (

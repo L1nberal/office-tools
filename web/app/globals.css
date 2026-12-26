@@ -40,6 +40,10 @@ body {
     letter-spacing: -0.01em;
     text-wrap: balance;
   }
+  /* Vietnamese stacks accents above and below its letters. */
+  :lang(vi) .sign {
+    line-height: 1.3;
+  }
   .btn-main,
   .btn-plain {
     @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-6 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;

@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { track } from "@/lib/analytics";
 import { formatBytes, withExtension } from "@/lib/format";
-import type { Converter } from "@/lib/tools";
 import { FileSheet } from "../file-sheet";
+import { useLocale, useText } from "../text";
+import type { ConvertInfo } from "./convert-tool";
 import { PhotoPicker } from "./photo-picker";
 
 export function useObjectUrl(blob: Blob | null) {
@@ -19,27 +20,30 @@ export function useObjectUrl(blob: Blob | null) {
 }
 
 export function DownloadButton({ blob, name, tool }: { blob: Blob | null; name: string; tool: string }) {
+  const text = useText().convert;
   const url = useObjectUrl(blob);
   const extension = name.split(".").pop() ?? "";
-  if (!url || !blob) return <span className="btn-main opacity-50">Preparing…</span>;
+  if (!url || !blob) return <span className="btn-main opacity-50">{text.preparing}</span>;
   return (
     <a href={url} download={name} className="btn-main text-lg" onClick={() => track("tool_download", { tool, format: extension })}>
-      Download {extension.toUpperCase()}
+      {text.download(extension.toUpperCase())}
     </a>
   );
 }
 
 export function Result({ tool, source, upload, result, onReset }: {
-  tool: Converter;
+  tool: ConvertInfo;
   source: File;
   /** What was sent to the server: for photos, a smaller copy. */
   upload: Blob;
   result: Blob;
   onReset: () => void;
 }) {
+  const locale = useLocale();
+  const text = useText().convert;
   const zipped = result.type === "application/zip";
   const name = withExtension(source.name, zipped ? "zip" : tool.convert.outputExtension);
-  const again = <button type="button" className="btn-plain" onClick={onReset}>Convert another</button>;
+  const again = <button type="button" className="btn-plain" onClick={onReset}>{text.another}</button>;
 
   if (tool.slug === "remove-background") return <PhotoPicker source={source} upload={upload} cutout={result} name={name} again={again} />;
 
@@ -50,8 +54,8 @@ export function Result({ tool, source, upload, result, onReset }: {
         <div className="min-w-0 flex-1 basis-52">
           <p className="filename text-lg font-semibold break-words">{name}</p>
           <p className="text-muted">
-            Ready, {formatBytes(result.size)}
-            {zipped && ". Your document has pictures, so they're packed with the text."}
+            {text.ready(formatBytes(result.size, locale))}
+            {zipped && text.zipped}
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -65,6 +69,7 @@ export function Result({ tool, source, upload, result, onReset }: {
 }
 
 function MarkdownPreview({ result }: { result: Blob }) {
+  const labels = useText().convert;
   const [text, setText] = useState("");
   const [copied, setCopied] = useState<"yes" | "failed">();
   useEffect(() => {
@@ -77,17 +82,17 @@ function MarkdownPreview({ result }: { result: Blob }) {
   return (
     <div className="mt-6">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="font-semibold">Preview</h2>
+        <h2 className="font-semibold">{labels.preview}</h2>
         <button
           type="button"
           className="btn-plain"
           onClick={() => navigator.clipboard.writeText(text).then(() => setCopied("yes"), () => setCopied("failed"))}
         >
-          <span aria-live="polite">{copied === "yes" ? "Copied" : copied ? "Couldn't copy" : "Copy Markdown"}</span>
+          <span aria-live="polite">{copied === "yes" ? labels.copied : copied ? labels.copyFailed : labels.copy}</span>
         </button>
       </div>
       <pre tabIndex={0} className="max-h-96 overflow-auto rounded-xl bg-desk p-4 font-mono text-sm whitespace-pre-wrap">
-        {text.length > 100_000 ? `${text.slice(0, 100_000)}\n\n… Download the file to see the rest.` : text}
+        {text.length > 100_000 ? `${text.slice(0, 100_000)}\n\n${labels.cutShort}` : text}
       </pre>
     </div>
   );

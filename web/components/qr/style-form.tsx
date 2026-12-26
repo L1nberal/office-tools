@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PRESETS, type QrStyle } from "@/lib/qr";
+import { useText } from "../text";
 import { useObjectUrl } from "../convert/result";
 import { renderSvg, SIZE, toPng } from "./render";
 
@@ -43,6 +44,8 @@ function Select<T extends string>({ label, value, options, onChange }: {
   );
 }
 
+const optionsOf = <T extends string>(names: Record<T, string>) => Object.entries(names) as [T, string][];
+
 function Color({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-[#8f8ba3] bg-white px-3 text-[15px] font-medium">
@@ -53,11 +56,12 @@ function Color({ label, value, onChange }: { label: string; value: string; onCha
 }
 
 export function StyleForm({ style, onChange }: { style: QrStyle; onChange: (style: QrStyle) => void }) {
+  const text = useText().qr;
   const set = (patch: Partial<QrStyle>) => onChange({ ...style, ...patch });
   return (
     <>
       <fieldset>
-        <legend className="legend">Style</legend>
+        <legend className="legend">{text.style}</legend>
         <div className="grid grid-cols-4 gap-2 sm:gap-3">
           {PRESETS.map((p) => (
             <button
@@ -68,44 +72,44 @@ export function StyleForm({ style, onChange }: { style: QrStyle; onChange: (styl
               className="cursor-pointer rounded-lg p-1.5 text-sm font-medium hover:bg-desk aria-pressed:bg-ink aria-pressed:text-white"
             >
               <PresetPreview style={p.style} />
-              <span className="mt-1 block truncate">{p.name}</span>
+              <span className="mt-1 block truncate">{text.presets[p.name]}</span>
             </button>
           ))}
         </div>
       </fieldset>
       <fieldset>
-        <legend className="legend">Shape and color</legend>
+        <legend className="legend">{text.shapeAndColor}</legend>
         <div className="grid gap-3 sm:grid-cols-3">
           <Select
-            label="Dots"
+            label={text.dots}
             value={style.dots}
             onChange={(dots) => set({ dots })}
-            options={[["square", "Square"], ["rounded", "Rounded"], ["extra-rounded", "Very rounded"], ["dots", "Circles"], ["classy", "Leaf"], ["classy-rounded", "Soft leaf"]]}
+            options={optionsOf(text.dotShapes)}
           />
           <Select
-            label="Corner frames"
+            label={text.frames}
             value={style.corners}
             onChange={(corners) => set({ corners })}
-            options={[["square", "Square"], ["extra-rounded", "Rounded"], ["dot", "Circle"]]}
+            options={optionsOf(text.frameShapes)}
           />
           <Select
-            label="Corner centers"
+            label={text.centers}
             value={style.centers}
             onChange={(centers) => set({ centers })}
-            options={[["square", "Square"], ["dot", "Circle"]]}
+            options={optionsOf(text.centerShapes)}
           />
-          <Color label="Dots" value={style.color} onChange={(color) => set({ color })} />
-          <Color label="Corners" value={style.cornerColor} onChange={(cornerColor) => set({ cornerColor })} />
-          <Color label="Background" value={style.background} onChange={(background) => set({ background })} />
+          <Color label={text.dotColor} value={style.color} onChange={(color) => set({ color })} />
+          <Color label={text.cornerColor} value={style.cornerColor} onChange={(cornerColor) => set({ cornerColor })} />
+          <Color label={text.backgroundColor} value={style.background} onChange={(background) => set({ background })} />
           <Select
-            label="Gradient"
+            label={text.gradient}
             value={style.color2 ? style.gradient : "none"}
             onChange={(v) => set(v === "none" ? { color2: null } : { gradient: v, color2: style.color2 ?? "#0a6e6e" })}
-            options={[["none", "None"], ["linear", "Diagonal"], ["radial", "From the center"]]}
+            options={optionsOf(text.gradients)}
           />
           {style.color2 && (
             <div className="self-end">
-              <Color label="Second color" value={style.color2} onChange={(color2) => set({ color2 })} />
+              <Color label={text.secondColor} value={style.color2} onChange={(color2) => set({ color2 })} />
             </div>
           )}
         </div>

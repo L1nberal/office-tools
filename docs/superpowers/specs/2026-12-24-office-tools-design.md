@@ -150,3 +150,10 @@ as Cloudflare Pages no longer fit. A domain is needed for AdSense.
 
 Visual design, site name placeholder (one setting), exact copy, component
 structure and library versions.
+
+## Vietnamese version (added 2026-12-26)
+
+Every page exists in English and Vietnamese, with its own address, metadata and copy
+written for how people search in that language. Visitors choose with a link in the
+header; nothing redirects by location or browser language, so search engines can reach
+both versions.

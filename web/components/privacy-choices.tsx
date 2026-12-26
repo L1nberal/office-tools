@@ -1,7 +1,10 @@
 "use client";
 
+import { useText } from "./text";
+
 /** Reopens Google's consent message, which AdSense provides where the law requires it. */
 export function PrivacyChoices() {
+  const text = useText();
   return (
     <button
       type="button"
@@ -12,7 +15,7 @@ export function PrivacyChoices() {
         (fc.callbackQueue ??= []).push(() => fc.showRevocationMessage?.());
       }}
     >
-      Ad privacy choices
+      {text.adChoices}
     </button>
   );
 }

@@ -24,7 +24,7 @@ export function FileSheet({ format, className = "w-12" }: { format: Format; clas
   );
 }
 
-export function SheetPair({ tool, className = "w-10" }: { tool: Tool; className?: string }) {
+export function SheetPair({ tool, className = "w-10" }: { tool: Pick<Tool, "from" | "to">; className?: string }) {
   return (
     <span className="flex shrink-0 items-center gap-1.5">
       <FileSheet format={tool.from} className={className} />

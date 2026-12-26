@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 import { TOOLS } from "@/lib/tools";
 
-export const metadata = pageMetadata("/about", "About", `What ${SITE.name} does, how the tools work, and the open-source projects behind them.`, "/opengraph-image");
+export const metadata = pageMetadata("about", "en", "About", `What ${SITE.name} does, how the tools work, and the open-source projects behind them.`, true);
 
 export default function Page() {
   return (
@@ -14,8 +14,8 @@ export default function Page() {
         account, and tells you plainly when a file is outside what it can handle.
       </p>
       <ul>
-        {TOOLS.map((t) => (
-          <li key={t.slug}><Link href={`/${t.slug}`}>{t.name}</Link>: {t.card}</li>
+        {TOOLS.en.map((t) => (
+          <li key={t.slug}><Link href={t.path}>{t.name}</Link>: {t.card}</li>
         ))}
       </ul>
       <h2>How it&apos;s paid for</h2>

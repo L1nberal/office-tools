@@ -1,12 +1,14 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useText } from "../text";
 import { Choices } from "./choices";
 import { loadPicture, type PictureShape, shapePicture } from "./picture";
 
 export type Picture = { image: HTMLImageElement; shape: PictureShape; size: number; url: string };
 
 export function PictureForm({ picture, onChange }: { picture: Picture | null; onChange: (picture: Picture | null) => void }) {
+  const text = useText().qr;
   const id = useId();
   const [error, setError] = useState(false);
   const [over, setOver] = useState(false);
@@ -25,7 +27,7 @@ export function PictureForm({ picture, onChange }: { picture: Picture | null; on
 
   return (
     <fieldset>
-      <legend className="legend">Picture in the middle</legend>
+      <legend className="legend">{text.picture}</legend>
       <input
         id={id}
         type="file"
@@ -52,7 +54,7 @@ export function PictureForm({ picture, onChange }: { picture: Picture | null; on
         <label htmlFor={id} className={`picture-well ${over ? "bg-brand-soft" : "bg-desk"}`}>
           {picture ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={picture.url} alt="Your picture" className="max-h-24 max-w-24" />
+            <img src={picture.url} alt={text.pictureAlt} className="max-h-24 max-w-24" />
           ) : (
             <svg viewBox="0 0 48 48" className="w-14" aria-hidden="true">
               <rect x="4" y="8" width="40" height="32" rx="4" fill="#fff" />
@@ -60,33 +62,33 @@ export function PictureForm({ picture, onChange }: { picture: Picture | null; on
               <path d="M4 36l12-12 8 8 8-10 12 14v0a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#2d3fe0" />
             </svg>
           )}
-          <span className="font-semibold underline">{picture ? "Change picture" : "Add a picture"}</span>
+          <span className="font-semibold underline">{picture ? text.changePicture : text.addPicture}</span>
         </label>
         {picture ? (
           <div className="grid gap-4">
             <Choices
-              label="Shape"
+              label={text.shape}
               value={picture.shape}
-              options={[["original", "As it is"], ["rounded", "Rounded"], ["circle", "Circle"]]}
+              options={[["original", text.shapes.original], ["rounded", text.shapes.rounded], ["circle", text.shapes.circle]]}
               onChange={(shape) => onChange({ ...picture, shape, url: shapePicture(picture.image, shape) })}
             />
             <div className="flex flex-wrap items-end justify-between gap-4">
               <Choices
-                label="Size"
+                label={text.size}
                 value={picture.size}
-                options={[[0.22, "Small"], [0.35, "Medium"], [0.5, "Large"]]}
+                options={[[0.22, text.sizes.small], [0.35, text.sizes.medium], [0.5, text.sizes.large]]}
                 onChange={(size) => onChange({ ...picture, size })}
               />
-              <button type="button" className="btn-plain" onClick={() => onChange(null)}>Remove picture</button>
+              <button type="button" className="btn-plain" onClick={() => onChange(null)}>{text.removePicture}</button>
             </div>
           </div>
         ) : (
-          <p className="text-muted">Use a logo, a face or any photo: PNG, JPG, SVG or WebP. It stays in your browser.</p>
+          <p className="text-muted">{text.pictureHint}</p>
         )}
       </div>
       {error && (
         <p role="alert" className="mt-3 font-medium text-alert">
-          That picture couldn&apos;t be opened. Choose a PNG, JPG, SVG or WebP under 20 MB.
+          {text.pictureError}
         </p>
       )}
     </fieldset>

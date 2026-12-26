@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useText } from "../text";
 import { DownloadButton, useObjectUrl } from "./result";
 
 async function onColor(image: Blob, color: string) {
@@ -17,6 +18,7 @@ async function onColor(image: Blob, color: string) {
 }
 
 export function Cutout({ source, result, name, again }: { source: File; result: Blob; name: string; again: React.ReactNode }) {
+  const text = useText().photo;
   const [color, setColor] = useState<string | null>(null);
   const [painted, setPainted] = useState<{ color: string; blob: Blob | null }>();
   const before = useObjectUrl(source);
@@ -52,7 +54,7 @@ export function Cutout({ source, result, name, again }: { source: File; result: 
   return (
     <div className="sheet p-5 pt-10 sm:p-8 sm:pt-10">
       <div className="grid gap-4 sm:grid-cols-2" role="status">
-        {(["Original", "Background removed"] as const).map((label, i) => (
+        {[text.original, text.result].map((label, i) => (
           <figure key={label} className="min-w-0">
             <div
               className={`flex h-72 items-center justify-center overflow-hidden rounded-xl border border-line sm:h-96 ${i && !color ? "checkerboard" : ""}`}
@@ -67,10 +69,10 @@ export function Cutout({ source, result, name, again }: { source: File; result: 
       </div>
       <div className="mt-5 flex flex-wrap items-end justify-between gap-5">
         <fieldset>
-          <legend className="mb-2 font-semibold">Background</legend>
+          <legend className="mb-2 font-semibold">{text.background}</legend>
           <div className="flex flex-wrap gap-2">
-            {swatch(null, "Transparent", "checkerboard")}
-            {swatch("#ffffff", "White", "", { background: "#fff" })}
+            {swatch(null, text.transparent, "checkerboard")}
+            {swatch("#ffffff", text.white, "", { background: "#fff" })}
             <label className="flex cursor-pointer items-center gap-2 rounded-lg border-2 border-line px-3 py-2 has-checked:border-brand">
               <input
                 type="color"
@@ -78,12 +80,12 @@ export function Cutout({ source, result, name, again }: { source: File; result: 
                 onChange={(e) => setColor(e.target.value)}
                 className="size-6 cursor-pointer"
               />
-              Color
+              {text.color}
             </label>
           </div>
           {failed && (
             <p role="alert" className="mt-2 text-sm text-alert">
-              This photo is too large for your browser to recolor. The download is the transparent version.
+              {text.tooLarge}
             </p>
           )}
         </fieldset>

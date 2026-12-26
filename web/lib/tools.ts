@@ -1,12 +1,16 @@
+import { type Locale, PATHS, type ToolSlug } from "./routes";
 import { MAX_FILE_MB } from "./site";
+import { VIETNAMESE } from "./tools.vi";
 
-/** Every tool's page copy and metadata. Update CONTENT_UPDATED when the copy changes. */
-export const CONTENT_UPDATED = "2026-12-24";
+/** Every tool's settings and English page copy. Update CONTENT_UPDATED when any language's copy changes. */
+export const CONTENT_UPDATED = "2026-12-26";
 
 export type Format = "PDF" | "DOCX" | "MD" | "JPG" | "PNG" | "QR" | "URL";
 
 export type Tool = {
-  slug: string;
+  /** The same in every language. The page address is `path`. */
+  slug: ToolSlug;
+  path: string;
   /** The color of the tool's folder. Dark text goes on it. */
   color: string;
   /** Short name for navigation and cards. */
@@ -23,7 +27,7 @@ export type Tool = {
   steps: string[];
   sections: { heading: string; body: string[] }[];
   faq: { q: string; a: string }[];
-  related: string[];
+  related: ToolSlug[];
   /** Conversion tools only. */
   convert?: {
     extensions: string[];
@@ -37,13 +41,17 @@ export type Tool = {
 
 export type Converter = Tool & Required<Pick<Tool, "convert">>;
 
+/** The parts of a tool that change with the language. */
+export type ToolText = Pick<Tool, "name" | "title" | "description" | "heading" | "lead" | "card" | "steps" | "sections" | "faq"> &
+  Partial<Pick<NonNullable<Tool["convert"]>, "pick" | "working">>;
+
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const DELETED =
   "The file is sent to our server over an encrypted connection, converted, and deleted as soon as the conversion ends. We don't keep a copy, and we don't log file names or contents.";
 const LIMITS =
   `Files can be up to ${MAX_FILE_MB} MB, and you can run 20 conversions every 10 minutes. There's no account and no watermark.`;
 
-export const TOOLS: Tool[] = [
+const ENGLISH: Omit<Tool, "path">[] = [
   {
     slug: "pdf-to-word",
     color: "#ff8466",
@@ -336,16 +344,26 @@ export const TOOLS: Tool[] = [
   },
 ];
 
-export const CONVERTERS = TOOLS.filter((t): t is Converter => Boolean(t.convert));
+function translate(tool: Omit<Tool, "path">, { pick, working, ...text }: ToolText): Omit<Tool, "path"> {
+  return { ...tool, ...text, convert: tool.convert && { ...tool.convert, ...(pick && { pick }), ...(working && { working }) } };
+}
 
-export const getTool = (slug: string) => {
-  const tool = TOOLS.find((t) => t.slug === slug);
-  if (!tool) throw new Error(`Unknown tool: ${slug}`);
+export const TOOLS: Record<Locale, Tool[]> = {
+  en: ENGLISH.map((t) => ({ ...t, path: PATHS[t.slug].en })),
+  vi: ENGLISH.map((t) => ({ ...translate(t, VIETNAMESE[t.slug]), path: PATHS[t.slug].vi })),
+};
+
+export const isConverter = (tool: Tool): tool is Converter => Boolean(tool.convert);
+
+export const convertersIn = (locale: Locale) => TOOLS[locale].filter(isConverter);
+
+export const getTool = (slug: ToolSlug, locale: Locale) => TOOLS[locale].find((t) => t.slug === slug)!;
+
+/** Finds a converter by the last part of its address, such as "chuyen-pdf-sang-word". */
+export function converterAt(segment: string, locale: Locale) {
+  const tool = convertersIn(locale).find((t) => segmentOf(t) === segment);
+  if (!tool) throw new Error(`Unknown tool: ${segment}`);
   return tool;
-};
+}
 
-/** Tools that accept this file, judged by its extension. */
-export const toolsFor = (fileName: string) => {
-  const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
-  return CONVERTERS.filter((t) => t.convert.extensions.includes(extension));
-};
+export const segmentOf = (tool: Tool) => tool.path.split("/").pop()!;
