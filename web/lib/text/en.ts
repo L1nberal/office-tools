@@ -1,6 +1,7 @@
 /** Every label, button and message in the interface. Page copy for the tools is in lib/tools.ts. */
 export const en = {
   skip: "Skip to content",
+  language: "Language",
   allTools: "All tools",
   tools: "Tools",
   aboutSite: "About this site",

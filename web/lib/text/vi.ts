@@ -2,6 +2,7 @@ import type { Text } from "./en";
 
 export const vi: Text = {
   skip: "Chuyển đến nội dung chính",
+  language: "Ngôn ngữ",
   allTools: "Tất cả công cụ",
   tools: "Công cụ",
   aboutSite: "Về trang web này",

@@ -9,7 +9,7 @@ import { useText } from "./text";
 export function SiteNav({ tools }: { tools: Pick<Tool, "slug" | "path" | "name" | "color">[] }) {
   const path = usePathname();
   return (
-    <nav aria-label={useText().tools} className="-mx-4 flex w-screen overflow-x-auto px-4 pt-2 [scrollbar-width:none] text-[15px] whitespace-nowrap sm:mx-0 sm:w-auto sm:px-0">
+    <nav aria-label={useText().tools} className="-mx-4 flex w-screen overflow-x-auto px-4 pt-2 [scrollbar-width:none] text-[15px] whitespace-nowrap sm:-mx-3 sm:w-auto sm:px-0">
       {tools.map((t) => {
         const here = path === t.path;
         return (

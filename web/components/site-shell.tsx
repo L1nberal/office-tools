@@ -6,7 +6,7 @@ import { TEXT } from "@/lib/text";
 import { TOOLS } from "@/lib/tools";
 import { GoogleTags } from "./google";
 import { JsonLd } from "./json-ld";
-import { LanguageLink } from "./language-link";
+import { LanguageMenu } from "./language-menu";
 import { PrivacyChoices } from "./privacy-choices";
 import { SiteNav } from "./site-nav";
 import { LocaleProvider } from "./text";
@@ -26,13 +26,15 @@ export function SiteShell({ locale, fonts, children }: { locale: Locale; fonts: 
             {text.skip}
           </a>
           <header>
-            <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-x-6 px-4 pt-3 sm:px-6">
-              <Link href={PATHS.home[locale]} className="sign flex items-center gap-2.5 pb-2 text-lg">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icon.svg" alt="" width={28} height={28} />
-                {SITE.name}
-              </Link>
-              <LanguageLink className="pb-3 text-[15px] font-medium underline xl:order-last" />
+            <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
+              <div className="flex items-center justify-between gap-4">
+                <Link href={PATHS.home[locale]} className="sign flex items-center gap-2.5 text-lg">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/icon.svg" alt="" width={28} height={28} />
+                  {SITE.name}
+                </Link>
+                <LanguageMenu />
+              </div>
               <SiteNav tools={tools.map(({ slug, path, name, color }) => ({ slug, path, name, color }))} />
             </div>
           </header>
