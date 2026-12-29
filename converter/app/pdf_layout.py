@@ -12,9 +12,12 @@ from docx.enum.section import WD_SECTION
 from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls, qn
 from docx.shared import Pt
+from fontTools.ttLib import TTFont
 from pdf2docx import Converter
 from pdf2docx.common.Collection import Collection
 from pdf2docx.common.docx import add_float_image, set_columns
+from pdf2docx.common.share import decode
+from pdf2docx.font.Fonts import Font, Fonts
 from pdf2docx.image.ImageBlock import ImageBlock
 from pdf2docx.layout.Blocks import Blocks
 from pdf2docx.layout.Section import Section
@@ -25,12 +28,14 @@ from pdf2docx.shape.Shape import Hyperlink, Stroke
 from pdf2docx.image.ImageSpan import ImageSpan
 from pdf2docx.table.Cell import Cell
 from pdf2docx.text.Char import Char
+from pdf2docx.text.Line import Line
 from pdf2docx.text.Lines import Lines
 from pdf2docx.text.TextBlock import TextBlock
 from pdf2docx.text.TextSpan import TextSpan
 from pdf2docx.common.share import TextAlignment
 
 from .docx_repair import fix_grids, fix_links, fix_pictures
+from .pdf_paragraphs import ends, fit_rows, set_paragraph, set_right_edge, write_spacing
 from .pdf_styles import mark_styles
 
 CELL_PADDING = 6  # Points between a cell's border and its text, about what Word uses.
@@ -50,7 +55,7 @@ FONT_NAMES = {
     "cousine": "Courier New", "carlito": "Calibri", "caladea": "Cambria", "opensymbol": "Arial",
     "segoeui": "Segoe UI", "trebuchetms": "Trebuchet MS", "bookantiqua": "Book Antiqua", "comicsansms": "Comic Sans MS",
     "palatinolinotype": "Palatino Linotype", "centurygothic": "Century Gothic", "calibrilight": "Calibri Light",
-    "dejavusans": "Verdana", "gillsansmt": "Gill Sans MT", "bookmanoldstyle": "Bookman Old Style",
+    "dejavusans": "Verdana", "symbol": "Arial", "symbolmt": "Arial", "gillsansmt": "Gill Sans MT", "bookmanoldstyle": "Bookman Old Style",
 }
 
 
@@ -61,6 +66,25 @@ def word_font(name: str) -> str:
     family = re.sub(r"[-,\s]*(?:Bold|Italic|Oblique|Regular|Roman|BoldItalic|Ital)+(?:MT)?$", "", family, flags=re.I)
     key = re.sub(r"[\s_-]", "", family).lower()
     return FONT_NAMES.get(key) or FONT_NAMES.get(re.sub(r"mt$", "", key)) or family or name
+
+
+def _read_fonts(cls, document):
+    """Some programs leave the name out of the font itself, so then it comes from the PDF's list of fonts."""
+    fonts = []
+    for number in {font[0] for page in document for font in page.get_fonts()}:
+        listed, kind, _, data = document.extract_font(number)
+        if not listed:
+            continue
+        name, height = cls._normalized_font_name(decode(listed)), None
+        try:
+            if kind not in ("n/a", "cff"):
+                font = TTFont(io.BytesIO(data))
+                height = cls.get_line_height_factor(font)
+                name = cls.get_font_family_name(font) or name
+        except Exception:
+            pass  # The listed name is enough.
+        fonts.append(Font(descriptor=cls._to_descriptor(name), name=name, line_height=height))
+    return cls(fonts)
 
 
 def _read_text(self, **settings):
@@ -88,12 +112,6 @@ def _first_word_width(row) -> float:
     return (end or 0) - (start or 0)
 
 
-def _extent(row):
-    """Left and right end of a row's text, without the spaces around it."""
-    letters = [c.bbox for line in row for s in line.spans for c in getattr(s, "chars", []) if not c.c.isspace()]
-    return (letters[0][0], letters[-1][2]) if letters else (row[0].bbox[0], row[-1].bbox[2])
-
-
 def _look(row):
     """Size and weight of a row's main text. Icons count as pictures, which have neither."""
     spans = [s for line in row for s in line.spans if isinstance(s, TextSpan) and s.text.strip()]
@@ -113,7 +131,7 @@ def _starts_paragraph(above, row, right: float) -> bool:
     size = b[0] if b else 10
     if _cell_edge:
         # Too far left of the row above for that to be an indent, and not centered or aligned right.
-        (x0, x1), (y0, y1) = _extent(above), _extent(row)
+        (x0, x1), (y0, y1) = ends(above), ends(row)
         if x0 - y0 > 3 * size and abs(x0 + x1 - y0 - y1) > 2 * size and abs(x1 - y1) > size:
             return True
     # The next word would have fitted, so this row ended on purpose.
@@ -128,9 +146,16 @@ def _parse_block(self, *ratios):
     global _cell_edge
     _cell_edge = self.parent.working_bbox.x1 - CELL_PADDING if isinstance(self.parent, Cell) else 0
     try:
-        return _library_parse_block(self, *ratios)
+        _library_parse_block(self, *ratios)
     finally:
         _cell_edge = 0
+    # Where most rows end. One row that sticks out would otherwise hide the edge the text was justified to.
+    texts = [block for block in self if block.is_text_block]
+    rights = [ends(row)[1] for block in texts for row in block.lines.group_by_physical_rows()]
+    near = lambda right: sum(abs(right - other) <= 1 for other in rights)
+    edge = max(rights, key=near, default=0)
+    for block in texts:
+        block.edge = edge if near(edge) > 2 else None
 
 
 _library_parse_block = Blocks.parse_block
@@ -148,6 +173,56 @@ def _space_out(above, row):
     last.chars.append(space)
 
 
+def _join_rows(self, max_spacing: float):
+    """Groups rows by the page's usual gap between them.
+
+    pdf2docx also counts pieces side by side in one row, so on a page full of numbered items it finds no gap at
+    all and makes every row a paragraph.
+    """
+    blocks, lines = [], []
+
+    def close():
+        if lines:
+            block = TextBlock()
+            block.add(lines)
+            blocks.append(block)
+            lines.clear()
+
+    items = list(self)
+    beside = lambda a, b: isinstance(a, Line) and isinstance(b, Line) and a.in_same_row(b)
+    gaps = [round(b.bbox[1] - a.bbox[3], 1) for a, b in zip(items, items[1:]) if not beside(a, b)]
+    usual = max(gaps, key=lambda gap: sum(abs(gap - other) <= 0.3 for other in gaps), default=0)
+    for item in items:
+        if not isinstance(item, Line):
+            close()
+            blocks.append(item)
+            continue
+        above = lines[-1] if lines else None
+        if above is not None and not above.in_same_row(item):
+            main = max(above.spans, key=lambda span: len(span.text))
+            slack = max(1, 0.25 * main.bbox.height)  # Paragraphs set a little wider than the rest.
+            near = item.bbox[1] - above.bbox[3] <= usual + slack and usual <= max_spacing * main.bbox.height
+            if item.image_spans or above.image_spans or not near:
+                close()
+        lines.append(item)
+    close()
+    return blocks
+
+
+def _join(self, max_spacing: float):
+    return _join_rows(self, max_spacing) if self.is_horizontal_text else _library_join(self, max_spacing)
+
+
+_library_join = Blocks._join_lines_vertically
+
+
+def _breaks_out(current, row) -> bool:
+    """The rows so far share a left edge and this one starts far to the right of it, like a page number."""
+    lefts = [ends(r)[0] for r in current.group_by_physical_rows()][1:]
+    size = (_look(row) or (10,))[0]
+    return len(lefts) > 1 and max(lefts) - min(lefts) <= 2 and ends(row)[0] - max(lefts) > 2 * size
+
+
 def _split_paragraphs(self, *_ratios):
     rows = self.group_by_physical_rows()
     for row in rows:
@@ -158,7 +233,7 @@ def _split_paragraphs(self, *_ratios):
     result, current = [], Lines()
     current.extend(rows[0])
     for above, row in zip(rows, rows[1:]):
-        if _starts_paragraph(above, row, right):
+        if _starts_paragraph(above, row, right) or _breaks_out(current, row):
             result.append(current)
             current = Lines()
         else:
@@ -182,6 +257,39 @@ def _set_line_spacing(self):
 
 
 _library_line_spacing = TextBlock.parse_relative_line_spacing
+
+
+def _set_horizontal(self, bbox, *settings):
+    if not set_paragraph(self, bbox, word_font):
+        _library_horizontal(self, bbox, *settings)
+
+
+_library_horizontal = TextBlock.parse_horizontal_spacing
+
+
+def _write_span(self, paragraph):
+    _library_write_span(self, paragraph)
+    if getattr(self, "spread", 0):
+        write_spacing(paragraph._p.xpath(".//w:r")[-1], self.spread)
+
+
+_library_write_span = TextSpan.make_docx
+
+
+def _set_exact_spacing(self):
+    """Like pdf2docx, but measures the whole first row. A bullet alone is shorter, which squeezed the paragraph."""
+    rows = self.lines.group_by_physical_rows()
+    if not self.is_horizontal_text or len(rows) < 2 or len(rows[0]) < 2:
+        return _library_exact_spacing(self)
+    height = rows[0].bbox[3] - rows[0].bbox[1]
+    self.line_space = (rows[-1].bbox[3] - rows[0].bbox[3]) / (len(rows) - 1)
+    self.before_space += height - self.line_space
+    if self.before_space < 0:
+        self.line_space += self.before_space / len(rows)
+        self.before_space = 0.0
+
+
+_library_exact_spacing = TextBlock.parse_exact_line_spacing
 
 
 # --- Columns ------------------------------------------------------------------
@@ -396,8 +504,12 @@ _write_block = TextBlock.make_docx
 
 
 def _write_block_with_rule(self, p):
+    if hasattr(self, "placed"):
+        fit_rows(self, word_font)
     _write_block(self, p)
-    if len(self.lines) > 1 and self.alignment in (TextAlignment.LEFT, TextAlignment.JUSTIFY):
+    if hasattr(self, "placed"):
+        set_right_edge(p, self)
+    elif len(self.lines) > 1 and self.alignment in (TextAlignment.LEFT, TextAlignment.JUSTIFY):
         # Word measures text a hair wider, and one extra row can push the end of a full page onto the next.
         p.paragraph_format.right_indent = p.paragraph_format.right_indent - Pt(2)
     if hasattr(self, "rule"):
@@ -541,11 +653,16 @@ def _tidy_text(document):
 
 
 def convert(source: str, target: str):
+    Fonts.extract = classmethod(_read_fonts)
     RawPageFitz._preprocess_text = _read_text
     Blocks.parse_block = _parse_block
+    Blocks._join_lines_vertically = _join
     Lines.split_vertically_by_text = _split_paragraphs
     TextBlock.make_docx = _write_block_with_rule
+    TextBlock.parse_horizontal_spacing = _set_horizontal
+    TextSpan.make_docx = _write_span
     TextBlock.parse_relative_line_spacing = _set_line_spacing
+    TextBlock.parse_exact_line_spacing = _set_exact_spacing
     L.__init__ = _level_line
     Blocks._identify_floating_images = _float_images
     RawPage.parse_section = _parse_sections

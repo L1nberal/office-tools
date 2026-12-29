@@ -1,16 +1,21 @@
 import asyncio
 import http.server
 import io
+import re
 import socket
 import threading
 import time
 import zipfile
 
 import docx
+import docx.enum.text
+import docx.shared
 import httpx
 import numpy as np
 import pymupdf
 import pytest
+from docx.oxml import parse_xml
+from docx.oxml.ns import nsdecls
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
@@ -614,3 +619,61 @@ def test_joined_lines_keep_their_words_apart(client):
     writer.write_text(page)
     text = " ".join(" ".join(p.text for p in to_docx(client, d).paragraphs).split())
     assert "nhất, đáng" in text and "rồi đó" in text
+
+
+def rows_of(pdf_bytes):
+    """Text of each row on each page, from top to bottom."""
+    pages = []
+    for page in pymupdf.open(stream=pdf_bytes):
+        rows = {}
+        for x0, _, _, y1, word, *_ in page.get_text("words"):
+            rows.setdefault(round(y1 / 4), []).append((x0, word))
+        pages.append([" ".join(word for _, word in sorted(rows[y])) for y in sorted(rows)])
+    return pages
+
+
+def contract():
+    """Justified, numbered clauses, each number followed by a tab, and a paragraph that isn't justified."""
+    d = docx.Document()
+    d.styles["Normal"].font.name = "Arial"
+    d.styles["Normal"].font.size = docx.shared.Pt(11)
+    text = "The Consultant shall perform the Services with reasonable skill, care and diligence and complete the tasks. "
+    for number in range(1, 9):
+        p = d.add_paragraph(f"{number}.1\t{text * (1 + number % 3)}".rstrip())
+        p.alignment = docx.enum.text.WD_ALIGN_PARAGRAPH.JUSTIFY
+        p.paragraph_format.left_indent = docx.shared.Pt(28)
+        p.paragraph_format.first_line_indent = docx.shared.Pt(-28)
+    d.add_paragraph(("Revenue grew steadily through the year as new regions opened. " * 6).strip())
+    out = io.BytesIO()
+    d.save(out)
+    return out.getvalue()
+
+
+def test_paragraphs_keep_their_rows_and_alignment(client):
+    original = post(client, "word-to-pdf", contract()).content
+    converted = post(client, "pdf-to-word", original).content
+    d = docx.Document(io.BytesIO(converted))
+    clauses = [p for p in d.paragraphs if "Consultant" in p.text]
+    assert len(clauses) == 8
+    justify = docx.enum.text.WD_ALIGN_PARAGRAPH.JUSTIFY
+    assert all(p.alignment == justify and re.match(r"\d\.1\t\S", p.text) for p in clauses)
+    assert all(p.paragraph_format.first_line_indent.pt == pytest.approx(-28, abs=1.5) for p in clauses)
+    assert next(p for p in d.paragraphs if "Revenue" in p.text).alignment != justify
+    assert rows_of(post(client, "word-to-pdf", converted).content) == rows_of(original)
+
+
+def test_narrower_spaces_count_in_the_pdf(client):
+    d = docx.Document()
+    for spacing in (0, -20):  # In twentieths of a point.
+        p = d.add_paragraph()
+        for word in ["one", "two", "three", "four", "five", "six"]:
+            for text in (word, " "):
+                run = p.add_run(text)
+                run.font.name, run.font.size = "Arial", docx.shared.Pt(11)
+                if text == " " and spacing:
+                    run._r.rPr.append(parse_xml(f'<w:spacing {nsdecls("w")} w:val="{spacing}"/>'))
+    out = io.BytesIO()
+    d.save(out)
+    words = pymupdf.open(stream=post(client, "word-to-pdf", out.getvalue()).content)[0].get_text("words")
+    plain, tight = (w[0] for w in words if w[4] == "six")
+    assert plain - tight == pytest.approx(5, abs=0.5)
