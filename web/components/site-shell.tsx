@@ -52,6 +52,9 @@ export function SiteShell({ locale, fonts, children }: { locale: Locale; fonts: 
                 {(["about", "contact", "privacy", "terms"] as const).map((page) => (
                   <Link key={page} href={PATHS[page][locale]} className="hover:underline">{text[page]}</Link>
                 ))}
+                <a href={locale === "vi" ? "https://linking-labs.site" : "https://linking-labs.site/en"} className="hover:underline">
+                  Linking Labs
+                </a>
                 {SITE.converterSource && (
                   <a href={SITE.converterSource} className="hover:underline">{text.sourceCode}</a>
                 )}
